@@ -23,7 +23,8 @@ FAM_LIGHT = {
 
 def header(pno, label, **kw):
     h = figure_header(pno, label)
-    sn = source_note(pno)
+    # only Source/Note lines below this figure's label (some pages carry two figures)
+    sn = source_note(pno, after_y=h["top"] - 2)
     kind, num = label.split(" ", 1)
     fid = ("fig-" if kind == "FIGURE" else "tab-" if kind == "TABLE" else "box-") + num.lower().replace(".", "-")
     d = {

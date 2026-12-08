@@ -363,7 +363,7 @@ def figure_header(pno: int, label: str):
         last = max(last, w["top"])
     title = text_of(title_ws)
     subtitle = text_of(sub_ws)
-    return {"title": title, "subtitle": subtitle}
+    return {"title": title, "subtitle": subtitle, "top": top}
 
 
 def source_note(pno: int, after_y: float = 0):
