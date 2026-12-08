@@ -101,7 +101,7 @@ class Page:
     def words(self, box: Box | None = None, size: float | None = None):
         if self._words is None:
             self._words = self.p.extract_words(
-                extra_attrs=["size", "fontname"], keep_blank_chars=False, use_text_flow=False
+                extra_attrs=["size", "fontname"], keep_blank_chars=False, use_text_flow=False, x_tolerance=1.5
             )
         ws = self._words
         if box:
@@ -109,6 +109,36 @@ class Page:
         if size:
             ws = [w for w in ws if abs(w["size"] - size) < 0.3]
         return ws
+
+    def tokens(self, box: Box | None = None, gap=1.2, split_after="%"):
+        """Words rebuilt from characters, split at gaps and after `split_after` (for tightly packed labels)."""
+        chs = [c for c in self.p.chars if c["text"].strip()]
+        if box:
+            chs = [c for c in chs if box.contains(c)]
+        lines = []
+        for c in sorted(chs, key=lambda c: (round(c["top"], 0), c["x0"])):
+            for ln in lines:
+                if abs(ln[0]["top"] - c["top"]) < 1.0:
+                    ln.append(c)
+                    break
+            else:
+                lines.append([c])
+        out = []
+        for ln in lines:
+            ln.sort(key=lambda c: c["x0"])
+            cur = []
+            for c in ln:
+                if cur and (c["x0"] - cur[-1]["x1"] > gap or cur[-1]["text"] in split_after):
+                    out.append(cur)
+                    cur = []
+                cur.append(c)
+            if cur:
+                out.append(cur)
+        return [
+            {"text": "".join(c["text"] for c in t), "x0": t[0]["x0"], "x1": t[-1]["x1"], "top": min(c["top"] for c in t),
+             "bottom": max(c["bottom"] for c in t), "size": t[0]["size"]}
+            for t in out
+        ]
 
     def rects(self, box: Box | None = None, fill=None, tol=0.02):
         rs = [r for r in self.p.rects if r.get("fill")]

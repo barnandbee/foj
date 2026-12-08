@@ -117,14 +117,57 @@ SKILL_CATEGORIES = {
     "maker": "Maker skills",
 }
 
-# Category colours as used across Chapter 3 bar charts (Figures 3.3, 3.10).
+# Category colours as drawn in Chapter 3 bar charts (Figures 3.3, 3.5, 3.10).
 SKILL_COLOURS = {
-    "tech": (0.678, 0.204, 0.851),
+    "tech": (0.667, 0.204, 0.878),
     "human": (0.149, 0.29, 0.6),
     "business": (0.322, 0.569, 1.0),
-    "energy": (0.0, 0.8, 0.475),
+    "energy": (0.0, 0.82, 0.49),
     "maker": (1.0, 0.584, 0.0),
 }
+
+# The 34 skills of the WEF Global Skills Taxonomy used in the survey, in Figure 3.3 order,
+# with the category given by the bar colour in Figure 3.3.
+SKILLS = [
+    ("AI literacy", "tech"),
+    ("AI, automation and data application", "tech"),
+    ("Agility, flexibility and resilience", "human"),
+    ("Analytical and systems thinking", "human"),
+    ("Creative thinking", "human"),
+    ("Leadership and social influence", "human"),
+    ("Curiosity and lifelong learning", "human"),
+    ("Collaboration", "human"),
+    ("Technological literacy (excluding AI)", "tech"),
+    ("Customer service and service orientation", "business"),
+    ("Motivation and self-awareness", "human"),
+    ("Active listening and empathy", "human"),
+    ("Talent management", "business"),
+    ("Business ethics and governance", "business"),
+    ("Verbal and written communication", "human"),
+    ("Cybersecurity and networks", "tech"),
+    ("Attention to detail and dependability", "human"),
+    ("Quality and risk management", "business"),
+    ("Financial and operations management", "business"),
+    ("Economic and financial literacy", "business"),
+    ("Mentoring and teaching", "human"),
+    ("Sustainable resource management", "energy"),
+    ("Mathematical and statistical thinking", "human"),
+    ("Multilingualism", "human"),
+    ("Design and user experience", "tech"),
+    ("Programming", "tech"),
+    ("Marketing and media", "business"),
+    ("Operating equipment and machinery", "maker"),
+    ("Autonomous systems application and design", "tech"),
+    ("Energy and environmental systems literacy", "energy"),
+    ("Assisting and caring", "human"),
+    ("Energy and utilities management", "energy"),
+    ("Handling and processing material resources", "maker"),
+    ("Constructing and installing", "maker"),
+]
+
+
+def skill_id(name: str) -> str:
+    return "skill:" + slug(name)
 
 
 def norm_skill(s: str) -> str:
@@ -134,6 +177,21 @@ def norm_skill(s: str) -> str:
     s = s.replace("technological literacy (excluding ai)", "technological literacy excluding ai")
     s = re.sub(r"[^a-z0-9 ]+", " ", s)
     return re.sub(r"\s+", " ", s).strip()
+
+
+_SKILL_NORM = {norm_skill(n): n for n, _ in SKILLS}
+
+
+def match_skill(label: str) -> str:
+    """Exact match on the normalised skill name; raises if the label is not one of the 34 skills."""
+    k = norm_skill(label.rstrip("*").strip())
+    if k not in _SKILL_NORM:
+        raise KeyError(f"unknown skill label: {label!r}")
+    return skill_id(_SKILL_NORM[k])
+
+
+def skill_entities():
+    return [{"id": skill_id(n), "name": n, "category": SKILL_CATEGORIES[c], "category_key": c} for n, c in SKILLS]
 
 
 INDUSTRIES = [

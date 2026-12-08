@@ -177,7 +177,7 @@ def vbars(
     return out, axis
 
 
-def heat_cells(pno, grid: Box, tol=0.004, min_size=8):
+def heat_cells(pno, grid: Box, tol=0.004, min_size=8, max_size=80):
     """Heatmap cells: rects with fills, plus any printed number inside each cell."""
     pg = page(pno)
     cells = []
@@ -186,7 +186,7 @@ def heat_cells(pno, grid: Box, tol=0.004, min_size=8):
         r = dict(r)
         r.setdefault("width", r["x1"] - r["x0"])
         r.setdefault("height", r["bottom"] - r["top"])
-        if r["width"] < min_size or r["height"] < min_size * 0.6:
+        if r["width"] < min_size or r["height"] < min_size * 0.6 or r["width"] > max_size:
             continue
         if any(abs(cx(r) - c["x"]) < 0.5 and abs(cy(r) - c["y"]) < 0.5 for c in cells):
             continue
