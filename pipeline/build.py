@@ -11,10 +11,12 @@ import time
 from collections import Counter
 from pathlib import Path
 
+import link
 import part1_ch12
 import part1_ch3
 import part1_ch4
 import part1_ch5
+import report_text
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site" / "public" / "data" / "figures"
@@ -93,6 +95,11 @@ def main(qa=False):
             print(k, v[:5])
         sys.exit(1)
     figs.sort(key=chapter_order)
+    entities = link.link(figs)
+    passages = report_text.build()
+    link.mentions(entities, passages)
+    (OUT.parent / "entities.json").write_text(json.dumps(entities, ensure_ascii=False, separators=(",", ":")))
+    print(f"wrote {len(entities)} entities")
     index = []
     totals = Counter()
     for f in figs:
@@ -113,6 +120,8 @@ def main(qa=False):
             if f.get("note"):
                 print(f"    note:     {f['note'][:200]}")
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1))
+    # one bundle for the site, so profile pages can draw from every figure without extra requests
+    (OUT.parent / "figures.json").write_text(json.dumps(figs, ensure_ascii=False, separators=(",", ":")))
     print(f"wrote {len(figs)} figures to {OUT.relative_to(ROOT)}; values: {dict(totals)}")
 
 
