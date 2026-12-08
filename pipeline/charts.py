@@ -44,11 +44,21 @@ def inspect(pno, box=None):
     print("nums", nums[:80])
 
 
-def make_axis(pg, plot: Box, tick_box: Box, orient="x", grid=True):
-    ticks = ticks_from_words(pg.words(tick_box), "x" if orient == "x" else "y")
+def make_axis(pg, plot: Box, tick_box: Box, orient="x", grid=True, drop_edges=False):
+    raw = ticks_from_words(pg.words(tick_box), "x" if orient == "x" else "y")
+    if drop_edges:
+        # end labels are often aligned inward to the plot edge rather than centred on their tick
+        raw = sorted(raw)[1:-1]
+    ticks = raw
     if grid:
         g = gridlines(pg, Box(plot.x0 - 3, plot.top - 3, plot.x1 + 3, plot.bottom + 3), "v" if orient == "x" else "h")
-        ticks = snap_ticks_to_gridlines(ticks, g, tol=8)
+        ticks = snap_ticks_to_gridlines(raw, g, tol=8)
+        if Axis(ticks).resid > 0.6:
+            ticks = snap_ticks_to_gridlines(raw, g, tol=11)
+        if Axis(ticks).resid > 0.6:
+            span = (plot.bottom - plot.top) if orient == "x" else (plot.x1 - plot.x0)
+            g = gridlines(pg, Box(plot.x0 - 3, plot.top - 3, plot.x1 + 3, plot.bottom + 3), "v" if orient == "x" else "h", min_len=0.6 * span)
+            ticks = snap_ticks_to_gridlines(raw, g, tol=11)
     ax = Axis(ticks)
     if ax.resid > 0.6:
         raise ValueError(f"axis fit poor on p{pg.pno}: {ax.pairs} resid {ax.resid}")

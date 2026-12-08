@@ -278,3 +278,16 @@ def norm_job(s: str) -> str:
     s = re.sub(r"[^a-z0-9 ]+", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s
+
+
+def footnote_aliases(note: str, labels):
+    """Labels marked with asterisks, mapped to the text of the matching footnote ('*** Door-to-door ...')."""
+    notes = {}
+    for m in re.finditer(r"(\*+)\s*([^;*]+)", note or ""):
+        notes[len(m.group(1))] = m.group(2).strip().rstrip(".")
+    out = {}
+    for lab in labels:
+        m = re.search(r"(\*+)$", lab)
+        if m and len(m.group(1)) in notes:
+            out[lab] = notes[len(m.group(1))]
+    return out

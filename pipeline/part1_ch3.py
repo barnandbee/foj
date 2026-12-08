@@ -671,19 +671,26 @@ FIGURES.append(fig_3_13)
 # ---------------------------------------------------------------- 3.18
 
 
-def labelled_scatter(pno, plot, x_tick_box, y_tick_box, exclude=(), max_d=12, entity=None):
-    """Scatter of labelled points; both coordinates measured. Returns rows plus axes."""
+def labelled_scatter(pno, plot, x_tick_box, y_tick_box, exclude=(), max_d=12, entity=None, partial=False, skip_boxes=(), min_d=1, max_cost=16, point_fill=None):
+    """Scatter of labelled points; both coordinates measured. Returns rows plus axes.
+    partial=True: only some points carry labels; unlabelled points are left out."""
     from pdfgeom import label_points, text_lines
 
     pg = page(pno)
-    pts = circle_centres(pg, plot, 1, max_d)
+    pts = circle_centres(pg, plot, min_d, max_d)
+    if point_fill is not None:
+        pts = [p for p in pts if p["fill"] and near(p["fill"], point_fill)]
     labs = [l for l in text_lines([w for w in pg.words(plot) if not is_num(w["text"])]) if not any(e in l["text"] for e in exclude)]
-    leaders = [l for l in pg.lines(plot) if 1 < l["x1"] - l["x0"] < 25 and l["bottom"] - l["top"] < 25]
-    assert len(labs) == len(pts), (pno, len(labs), len(pts), [l["text"] for l in labs])
+    labs = [l for l in labs if not any(b.x0 <= l["x0"] <= b.x1 and b.top <= l["y"] <= b.bottom for b in skip_boxes)]
+    leaders = [l for l in pg.lines(plot) if (l["x1"] - l["x0"]) < 25 and (l["bottom"] - l["top"]) < 25 and (l["x1"] - l["x0"]) + (l["bottom"] - l["top"]) > 2]
+    if partial:
+        assert len(labs) <= len(pts), (pno, len(labs), len(pts))
+    else:
+        assert len(labs) == len(pts), (pno, len(labs), len(pts), [l["text"] for l in labs])
     xa = make_axis(pg, plot, x_tick_box, "x")
     ya = make_axis(pg, plot, y_tick_box, "y")
     rows = []
-    for lab, p, c in label_points(pts, labs, leaders):
+    for lab, p, c in label_points(pts, labs, leaders, max_cost=max_cost):
         row = {"label": lab["text"], "_p": p, "values": {"x": val(xa(p["x"]), "measured"), "y": val(ya(p["y"]), "measured")}}
         if entity:
             row["entity"] = entity(lab["text"])
