@@ -671,7 +671,8 @@ FIGURES.append(fig_3_13)
 # ---------------------------------------------------------------- 3.18
 
 
-def labelled_scatter(pno, plot, x_tick_box, y_tick_box, exclude=(), max_d=12, entity=None, partial=False, skip_boxes=(), min_d=1, max_cost=16, point_fill=None):
+def labelled_scatter(pno, plot, x_tick_box, y_tick_box, exclude=(), max_d=12, entity=None, partial=False, skip_boxes=(), min_d=1, max_cost=16, point_fill=None,
+                     xdrop=False, ydrop=False):
     """Scatter of labelled points; both coordinates measured. Returns rows plus axes.
     partial=True: only some points carry labels; unlabelled points are left out."""
     from pdfgeom import label_points, text_lines
@@ -687,8 +688,8 @@ def labelled_scatter(pno, plot, x_tick_box, y_tick_box, exclude=(), max_d=12, en
         assert len(labs) <= len(pts), (pno, len(labs), len(pts))
     else:
         assert len(labs) == len(pts), (pno, len(labs), len(pts), [l["text"] for l in labs])
-    xa = make_axis(pg, plot, x_tick_box, "x")
-    ya = make_axis(pg, plot, y_tick_box, "y")
+    xa = make_axis(pg, plot, x_tick_box, "x", drop_edges=xdrop)
+    ya = make_axis(pg, plot, y_tick_box, "y", drop_edges=ydrop)
     rows = []
     for lab, p, c in label_points(pts, labs, leaders, max_cost=max_cost):
         row = {"label": lab["text"], "_p": p, "values": {"x": val(xa(p["x"]), "measured"), "y": val(ya(p["y"]), "measured")}}
