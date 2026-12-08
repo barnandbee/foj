@@ -1,6 +1,4 @@
-import '@fontsource/inter/400.css'
-import '@fontsource/inter/600.css'
-import '@fontsource/libre-caslon-text/400.css'
+import './fonts.js'
 import './style.css'
 import { D, TYPES, chapters, hashEnt, load } from './data.js'
 import { mount } from './charts.js'
