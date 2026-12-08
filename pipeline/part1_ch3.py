@@ -360,20 +360,6 @@ def box_3_5():
 
 FIGURES = [fig_3_1, fig_3_3, fig_3_4, fig_3_5, fig_3_6, fig_3_7, fig_3_8, fig_3_10, fig_3_11, fig_3_12, fig_3_14, box_3_5]
 
-if __name__ == "__main__":
-    import json
-    import sys
-
-    names = sys.argv[1:]
-    for f in FIGURES:
-        if names and f.__name__ not in names:
-            continue
-        d = f()
-        print(f.__name__, d["title"], "|", d["subtitle"][:60], "| rows", len(d["rows"]))
-        for r in d["rows"][:3] + d["rows"][-2:]:
-            print("   ", json.dumps(r)[:220])
-
-
 # ---------------------------------------------------------------- 3.9 radar archetypes
 
 RADAR_AXES = {"Technology": "tech", "Human": "human", "Energy": "energy", "Business": "business", "Maker": "maker"}
@@ -458,3 +444,422 @@ def fig_3_9():
 
 
 FIGURES.append(fig_3_9)
+
+
+# ---------------------------------------------------------------- legends, waffles, stacked bars
+
+
+def legend_items(pno, box, label_size=7.0, swatch_max=12):
+    """Legend entries: swatch colour + label text to its right (single line)."""
+    pg = page(pno)
+    sw = [r for r in pg.rects(box) if r["width"] <= swatch_max and r["height"] <= swatch_max]
+    words = [w for w in pg.words(box) if abs(w["size"] - label_size) < 0.3]
+    out = []
+    sw.sort(key=lambda r: (round(cy(r)), r["x0"]))
+    for i, s in enumerate(sw):
+        nxt = [o["x0"] for o in sw if abs(cy(o) - cy(s)) < 2 and o["x0"] > s["x1"]]
+        x_end = min(nxt) if nxt else 1e9
+        ws = [w for w in words if abs(cy(w) - cy(s)) < 4 and s["x1"] <= w["x0"] < x_end]
+        out.append({"label": text_of(sorted(ws, key=lambda w: w["x0"])), "colour": colour(s.get("non_stroking_color"))})
+    return out
+
+
+def waffle_legend(pno, box):
+    """Waffle legends: a 7pt label line(s) directly above a 9pt printed value."""
+    pg = page(pno)
+    ws = pg.words(box)
+    vals = [w for w in ws if abs(w["size"] - 9.0) < 0.3 and is_num(w["text"])]
+    out = []
+    for v in sorted(vals, key=lambda w: (round(w["top"]), w["x0"])):
+        lab = [w for w in ws if abs(w["size"] - 7.0) < 0.3 and 0 < v["top"] - w["top"] < 14 and abs(w["x0"] - v["x0"]) < 70 and w["x0"] >= v["x0"] - 1]
+        # keep only the label column that starts at the value's x
+        line = [w for w in lab if w["x0"] >= v["x0"] - 1 and w["x0"] < v["x0"] + 75]
+        out.append({"label": text_of(sorted(line, key=lambda w: w["x0"])), "values": {"share": pval(v["text"])}})
+    return out
+
+
+def fig_3_15():
+    rows = waffle_legend(58, Box(380, 380, 580, 600))
+    assert [r["label"] for r in rows] == ["Do not require training", "Will be upskilled in post", "Will be reskilled and redeployed", "Unlikely to be upskilled"], rows
+    return header(58, "FIGURE 3.15", chapter=3, section="3.5", chart={"kind": "waffle", "unit": "%", "total": 100},
+                  series=[{"key": "share", "label": "Share of workers"}], rows=rows)
+
+
+def fig_3_17():
+    rows = waffle_legend(61, Box(380, 100, 580, 300))
+    assert len(rows) == 6, rows
+    return header(61, "FIGURE 3.17", chapter=3, section="3.5", chart={"kind": "waffle", "unit": "%", "total": 100},
+                  series=[{"key": "share", "label": "Share of employers"}], rows=rows)
+
+
+TRAINING_SERIES = [
+    ("none", "Do not require training", (0.176, 0.337, 0.639)),
+    ("upskilled", "Will be upskilled in post", (0.322, 0.569, 1.0)),
+    ("reskilled", "Will be reskilled and redeployed", (0.592, 0.741, 1.0)),
+    ("unlikely", "Unlikely to be upskilled", (0.863, 0.914, 1.0)),
+]
+
+
+def fig_3_16():
+    leg = legend_items(59, Box(140, 465, 580, 480))
+    assert [l["label"] for l in leg] == [s[1] for s in TRAINING_SERIES], leg
+    ser = {k: c for k, _, c in TRAINING_SERIES}
+    rows, _ = hbars(59, Box(140, 98, 562, 423), Box(0, 98, 139, 423), ser, value_box=Box(140, 98, 562, 423))
+    out = []
+    for r in rows:
+        for k in ser:
+            assert r["values"].get(k, {}).get("src") == "printed", (r["label"], k)
+        out.append({"label": r["label"], "entity": match_industry(r["label"]), "values": r["values"]})
+    assert all(r["entity"] for r in out), [r["label"] for r in out if not r["entity"]]
+    return header(59, "FIGURE 3.16", chapter=3, section="3.5", chart={"kind": "stacked-bar", "unit": "%", "max": 100},
+                  series=[{"key": k, "label": l} for k, l, _ in TRAINING_SERIES], rows=out)
+
+
+FIGURES += [fig_3_15, fig_3_16, fig_3_17]
+
+
+# ---------------------------------------------------------------- Box 3.3 (Coursera)
+
+
+def box_3_3():
+    pno = 42
+    pg = page(pno)
+    plot = Box(140, 390, 562, 625)
+    ser = {"curriculum": (0.592, 0.741, 1.0), "learners": (0.275, 0.49, 0.878)}
+    leg = legend_items(pno, Box(130, 710, 580, 725))
+    assert [l["label"] for l in leg] == ["Curriculum", "Learners"], leg
+    ax = make_axis(pg, plot, Box(110, 390, 139, 630), "y")
+    bars = [r for r in pg.rects(plot) if r["width"] > 3 and any(near(colour(r.get("non_stroking_color")), c) for c in ser.values())]
+    nums = [w for w in pg.tokens(Box(140, 380, 562, 625)) if is_num(w["text"])]
+    sq = [r for r in pg.rects(Box(140, 636, 562, 690)) if 4 < r["width"] < 10]
+    row_ys = cluster([cy(s) for s in sq], 2)
+    col_xs = cluster([cx(s) for s in sq], 3)
+    assert len(row_ys) == 5 and len(col_xs) == 15, (row_ys, col_xs)
+    rows = []
+    for x in col_xs:
+        cats = []
+        for cat, ry in zip(CAT_ORDER, row_ys):
+            s = [q for q in sq if abs(cx(q) - x) < 4 and abs(cy(q) - ry) < 2][0]
+            if not near(colour(s.get("non_stroking_color")), (0.804, 0.804, 0.804), 0.03):
+                assert near(colour(s.get("non_stroking_color")), SKILL_COLOURS[cat], 0.03)
+                cats.append(SKILL_CATEGORIES[cat])
+        vals = {}
+        for b in [b for b in bars if abs(cx(b) - x) < 12]:
+            k = next(k for k, c in ser.items() if near(colour(b.get("non_stroking_color")), c))
+            cand = [w for w in nums if abs(cx(w) - cx(b)) < 5 and -2 < b["top"] - w["bottom"] < 8]
+            if cand:
+                vals[k] = pval(cand[0]["text"])
+            else:
+                vals[k] = val(ax.length(b["bottom"] - b["top"]), "measured")
+        label = " + ".join(cats) if len(cats) > 1 else f"{cats[0]} (within category)"
+        rows.append({"label": label, "categories": cats, "values": vals})
+    return header(pno, "FIGURE B3.2", chapter=3, section="3.2", box="BOX 3.3", partner="Coursera",
+                  chart={"kind": "combo-columns", "unit": "%", "max": 25, "matrix": [SKILL_CATEGORIES[c] for c in CAT_ORDER]},
+                  series=[{"key": "curriculum", "label": "Curriculum"}, {"key": "learners", "label": "Learners"}], rows=rows)
+
+
+FIGURES.append(box_3_3)
+
+
+# ---------------------------------------------------------------- Box 3.4 (Workhuman)
+
+
+def box_3_4():
+    """Figure B3.3: panel headings (skill, number of pairs, median award) are printed; the scatter points
+    inside each panel are not individually labelled with values, so only the printed headings are used."""
+    import re
+
+    rows = []
+    for pno in (55, 56):
+        text = page(pno).p.extract_text(x_tolerance=1.5)
+        for line in text.split("\n"):
+            for name, n, award in re.findall(r"\s*(.+?), (\d+) pairs, median award \$([\d.]+)", line):
+                rows.append({"label": name.strip(), "entity": match_skill(name), "page": pno,
+                             "values": {"pairs": pval(n), "median_award": {**pval(award), "t": "$" + award}}})
+    assert len(rows) == 12, rows
+    d = header(55, "FIGURE B3.3", chapter=3, section="3.4", box="BOX 3.4", partner="Workhuman", pages=[55, 56],
+               chart={"kind": "bar", "unit": "USD", "value": "median_award"},
+               series=[{"key": "median_award", "label": "Median award value (USD)"}, {"key": "pairs", "label": "Skill pairs in the top 50", "column": True}],
+               rows=rows)
+    d["note_points"] = "Each panel in the report also plots individual skill pairs by message volume and average award value. Those points are not printed as numbers, so they are not reproduced here."
+    return d
+
+
+FIGURES.append(box_3_4)
+
+
+# ---------------------------------------------------------------- Box 3.5 (Indeed)
+
+
+def box_3_5_indeed():
+    from charts import line_legend, polyline
+
+    pno = 60
+    pg = page(pno)
+    plot = Box(140, 215, 562, 452)
+    # Year labels sit on their gridlines except the first, which is edge-aligned at the plot's left edge.
+    vg = gridlines(pg, plot, "v")
+    years = {w["text"]: cx(w) for w in pg.words(Box(140, 456, 562, 468))}
+    xpairs = []
+    for y, x in years.items():
+        g = min(vg, key=lambda q: abs(q - x))
+        if abs(g - x) < 2:
+            xpairs.append((g, int(y)))
+    xaxis = Axis(xpairs)
+    assert len(xpairs) >= 7 and xaxis.resid < 0.2, (xpairs, xaxis.resid)
+    yaxis = make_axis(pg, plot, Box(110, 210, 139, 456), "y")
+    leg = line_legend(pno, Box(130, 495, 400, 510))
+    assert [l["label"] for l in leg] == ["Low", "Medium", "High"], leg
+    ends = sorted([w for w in pg.words(Box(562, 215, 595, 452)) if is_num(w["text"])], key=cy)
+    series, rows = [], []
+    for l in leg:
+        pts = polyline(pno, plot, l["colour"], xaxis, yaxis)
+        end = min(ends, key=lambda w: abs(parse_num(w["text"]) - pts[-1][1]))
+        assert abs(parse_num(end["text"]) - pts[-1][1]) < 0.3, (l, end["text"], pts[-1])
+        key = slug(l["label"])
+        series.append({"key": key, "label": l["label"] + " AI exposure"})
+        rows.append({"label": l["label"], "key": key, "points": pts, "end": {**pval(end["text"]), "measured": pts[-1][1]}})
+    d = header(pno, "FIGURE B3.4", chapter=3, section="3.5", box="BOX 3.5", partner="Indeed",
+               chart={"kind": "line", "unit": "%", "x": "year", "min": 0, "max": 12, "points_src": "measured"},
+               series=series, rows=rows)
+    d["note_points"] = "Line positions are measured from the chart. The end-of-line labels are printed in the report."
+    return d
+
+
+FIGURES.append(box_3_5_indeed)
+
+
+# ---------------------------------------------------------------- 3.13
+
+
+def fig_3_13():
+    """Bubble chart. Every bubble sits at the values printed for the same skill in Figure 3.3 (x) and the
+    net increase column of Figure 3.6 (y); this is checked against the measured centres (all within 0.6pp).
+    Bubble size (hard to hire among respondents who rate the skill as core) is not printed and its legend
+    is not a reliable scale, so it is not reproduced."""
+    pno = 53
+    pg = page(pno)
+    plot = Box(140, 425, 565, 680)
+    cc = circle_centres(pg, plot, 1, 40)
+    xa = make_axis(pg, plot, Box(130, 673, 570, 685), "x")
+    ya = make_axis(pg, plot, Box(110, 430, 139, 675), "y")
+    f33 = {r["entity"]: r for r in fig_3_3()["rows"]}
+    f36 = {r["entity"]: r for r in fig_3_6()["rows"]}
+    rows = []
+    for e, r in f33.items():
+        px, py = r["values"]["share"]["v"], f36[e]["values"]["net"]["v"]
+        b = min(cc, key=lambda b: (xa(b["x"]) - px) ** 2 + (ya(b["y"]) - py) ** 2)
+        mx, my = round(xa(b["x"]), 1), round(ya(b["y"]), 1)
+        assert abs(mx - px) < 0.6 and abs(my - py) < 0.6, (e, px, py, mx, my)
+        rows.append({"label": r["label"], "entity": e, "group": r["group"], "values": {
+            "core": {**r["values"]["share"], "measured": mx, "where": "Figure 3.3"},
+            "net": {**f36[e]["values"]["net"], "measured": my, "where": "Figure 3.6"},
+        }})
+    d = header(pno, "FIGURE 3.13", chapter=3, section="3.5",
+               chart={"kind": "scatter", "x": "core", "y": "net", "unit": "%", "xmin": 0, "xmax": 60, "ymin": -20, "ymax": 80},
+               series=[{"key": "core", "label": "Share of employers rating the skill as a core skill today"},
+                       {"key": "net", "label": "Net change in use by 2032 (increasing - decreasing, percentage points)"}],
+               groups=[SKILL_CATEGORIES[c] for c in CAT_ORDER], rows=rows)
+    d["note_points"] = ("Each point's position matches the values printed for that skill in Figures 3.3 and 3.6, which are used here. "
+                        "The report also sizes each bubble by the share of employers who find the skill hard to hire; those values are not printed, so bubble size is not shown.")
+    return d
+
+
+FIGURES.append(fig_3_13)
+
+
+# ---------------------------------------------------------------- 3.18
+
+
+def labelled_scatter(pno, plot, x_tick_box, y_tick_box, exclude=(), max_d=12, entity=None):
+    """Scatter of labelled points; both coordinates measured. Returns rows plus axes."""
+    from pdfgeom import label_points, text_lines
+
+    pg = page(pno)
+    pts = circle_centres(pg, plot, 1, max_d)
+    labs = [l for l in text_lines([w for w in pg.words(plot) if not is_num(w["text"])]) if not any(e in l["text"] for e in exclude)]
+    leaders = [l for l in pg.lines(plot) if 1 < l["x1"] - l["x0"] < 25 and l["bottom"] - l["top"] < 25]
+    assert len(labs) == len(pts), (pno, len(labs), len(pts), [l["text"] for l in labs])
+    xa = make_axis(pg, plot, x_tick_box, "x")
+    ya = make_axis(pg, plot, y_tick_box, "y")
+    rows = []
+    for lab, p, c in label_points(pts, labs, leaders):
+        row = {"label": lab["text"], "_p": p, "values": {"x": val(xa(p["x"]), "measured"), "y": val(ya(p["y"]), "measured")}}
+        if entity:
+            row["entity"] = entity(lab["text"])
+        rows.append(row)
+    return rows, xa, ya
+
+
+def fig_3_18():
+    pno = 62
+    pg = page(pno)
+    plot = Box(140, 85, 565, 330)
+    rows, xa, ya = labelled_scatter(pno, plot, Box(130, 330, 570, 340), Box(110, 88, 139, 330), exclude=("ROI",), entity=match_industry)
+    corner = {l["text"]: l for l in __import__("pdfgeom").text_lines(pg.words(plot)) if "ROI" in l["text"]}
+    vg = [g for g in gridlines(pg, plot, "v") if 150 < g < 550]
+    hg = [g for g in gridlines(pg, plot, "h") if 100 < g < 320]
+    mx = [g for g in vg if abs(xa(g) - round(xa(g))) > 0.05]
+    my = [g for g in hg if abs(ya(g) - round(ya(g))) > 0.05]
+    assert len(mx) == 1 and len(my) == 1, (vg, hg)
+    colours = {}
+    for r in rows:
+        p = r.pop("_p")
+        q = ("Faster" if p["x"] < mx[0] else "Slower") + " ROI, " + ("higher" if p["y"] < my[0] else "lower") + " training"
+        assert q in corner, q
+        r["group"] = q
+        colours.setdefault(q, set()).add(p["fill"])
+        assert r["entity"], r["label"]
+    assert all(len(c) == 1 for c in colours.values()), colours
+    d = header(pno, "FIGURE 3.18", chapter=3, section="3.5",
+               chart={"kind": "scatter", "x": "x", "y": "y", "unit": "%", "xmin": 10, "xmax": 30, "ymin": 55, "ymax": 75,
+                      "median_lines": {"x": round(xa(mx[0]), 1), "y": round(ya(my[0]), 1), "src": "measured"}},
+               series=[{"key": "x", "label": "Share of employers expecting ROI in more than 1 year"},
+                       {"key": "y", "label": "Share of the workforce being trained"}],
+               groups=["Faster ROI, higher training", "Slower ROI, higher training", "Faster ROI, lower training", "Slower ROI, lower training"], rows=rows)
+    d["note_points"] = "Point positions are measured from the chart; the report does not print these values. Quadrants are as drawn in the report."
+    return d
+
+
+FIGURES.append(fig_3_18)
+
+
+# ---------------------------------------------------------------- 3.2
+
+
+def _interp(pts, x):
+    pts = sorted(pts)
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x0 - 0.01 <= x <= x1 + 0.01:
+            return y0 + (y1 - y0) * ((x - x0) / (x1 - x0) if x1 != x0 else 0)
+    raise ValueError(x)
+
+
+def _band_at(poly, x):
+    """Upper and lower edges of a closed band polygon at page x."""
+    ys = []
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        if min(x0, x1) - 0.01 <= x <= max(x0, x1) + 0.01 and x1 != x0:
+            ys.append(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+    return min(ys), max(ys)
+
+
+def fig_3_2():
+    pno = 36
+    pg = page(pno)
+    ya = make_axis(pg, Box(140, 285, 565, 405), Box(110, 280, 139, 408), "y")
+    blue = (0.259, 0.431, 0.831)
+    panels = []
+    for name, box, xs in [
+        ("Expected workforce size change", Box(140, 290, 350, 410), None),
+        ("Expected workforce adaptability", Box(355, 290, 565, 410), [0, 20, 40, 60, 80, 100]),
+    ]:
+        line = [c for c in pg.curves(box) if not c.get("fill") and near(colour(c.get("stroking_color")), blue)][0]
+        band = [c for c in pg.curves(box) if c.get("fill") and near(colour(c.get("non_stroking_color")), blue)][0]
+        poly = [tuple(p) for p in band["pts"]]
+        pts = []
+        if xs is None:
+            cats = [text_of(sorted([w for w in pg.words(Box(box.x0, 410, box.x1, 428)) if abs(cx(w) - x) < 25 or (i == 0 and w["x0"] < box.x0 + 30) or (i == 4 and w["x1"] > box.x1 - 30)], key=lambda w: (round(w["top"]), w["x0"])))
+                    for i, x in enumerate([p[0] for p in line["pts"]])]
+            for (x, y), cat in zip(line["pts"], cats):
+                lo, hi = _band_at(poly, x)
+                pts.append({"x": cat, "y": val(ya(y), "measured"), "ci_low": val(ya(hi), "measured"), "ci_high": val(ya(lo), "measured")})
+        else:
+            xa = make_axis(pg, box, Box(box.x0 - 5, 410, box.x1 + 8, 420), "x")
+            for xv in xs:
+                px = xa.inv(xv)
+                y = _interp([tuple(p) for p in line["pts"]], px)
+                lo, hi = _band_at(poly, px)
+                pts.append({"x": xv, "y": val(ya(y), "measured"), "ci_low": val(ya(hi), "measured"), "ci_high": val(ya(lo), "measured")})
+        panels.append({"label": name, "points": pts})
+    d = header(pno, "FIGURE 3.2", chapter=3, section="3.1",
+               chart={"kind": "trend-panels", "unit": "%", "min": 0, "max": 60, "points_src": "measured"},
+               series=[{"key": "y", "label": "Average share of core skills expected to change"}], rows=panels)
+    d["note_points"] = "Line and band positions are measured from the chart at each category (left) and every 20 points (right). The report does not print these values."
+    return d
+
+
+FIGURES.append(fig_3_2)
+
+
+# ---------------------------------------------------------------- Box 3.2 (Coursera)
+
+
+# Values stated in the Box 3.2 text (p.38) for specific quarters.
+TEXT_B3_1 = {
+    "AI literacy": {("consumer", "2025 Q4"): 2.6, ("enterprise", "2025 Q4"): 5.0},
+    "AI, automation and data application": {("consumer", "2023 Q1"): 11.4, ("consumer", "2025 Q4"): 14.3,
+                                            ("enterprise", "2023 Q1"): 8.7, ("enterprise", "2025 Q4"): 12.4},
+}
+
+
+def box_3_2():
+    from pdfgeom import text_lines
+
+    pno = 39
+    pg = page(pno)
+    leg = legend_items(pno, Box(130, 730, 400, 745))
+    assert [l["label"] for l in leg] == ["Consumer", "Enterprise"], leg
+    strokes = {slug(l["label"]): l["colour"] for l in leg}
+    lines = [c for c in pg.curves(Box(130, 80, 570, 700)) if not c.get("fill") and c.get("stroke")]
+    panels = {}
+    for c in lines:
+        panels.setdefault((round(c["x0"]), round(max(p[1] for p in c["pts"]) // 40)), []).append(c)
+    # panel frames from the filled areas (they reach the zero line)
+    areas = [c for c in pg.curves(Box(130, 80, 570, 700)) if c.get("fill")]
+    frames = sorted({(round(a["x0"], 1), round(a["x1"], 1), round(a["bottom"], 1)) for a in areas}, key=lambda f: (f[2], f[0]))
+    rows = []
+    for x0, x1, bottom in frames:
+        tick_box = Box(x0 - 32, bottom - 125, x0 - 1, bottom + 5)
+        ticks = [w for w in pg.words(tick_box) if is_num(w["text"])]
+        top_tick = min(cy(w) for w in ticks)
+        plot = Box(x0 - 1, top_tick - 3, x1 + 1, bottom + 1)
+        ya = make_axis(pg, plot, tick_box, "y")
+        title_ws = [w for w in pg.words(Box(x0 - 3, top_tick - 14, x1 + 5, top_tick - 2)) if not is_num(w["text"])]
+        title = text_of(sorted(title_ws, key=lambda w: w["x0"]))
+        # quarters: 24 evenly spaced positions from 2020 Q1 (left edge) to 2025 Q4 (right edge)
+        step = (x1 - x0) / 23
+        series = {}
+        for key, col in strokes.items():
+            cs = [c for c in lines if near(colour(c.get("stroking_color")), col) and x0 - 1 <= c["x0"] and c["x1"] <= x1 + 1 and plot.top - 2 <= c["top"] and c["bottom"] <= bottom + 1]
+            assert len(cs) == 1, (title, key, len(cs))
+            pts = []
+            for x, y in cs[0]["pts"]:
+                q = (x - x0) / step
+                assert abs(q - round(q)) < 0.08, (title, key, x, q)
+                q = int(round(q))
+                pts.append([f"{2020 + q // 4} Q{q % 4 + 1}", round(ya(y), 2)])
+            series[key] = pts
+        row = {"label": title, "entity": match_skill(title), "series": series}
+        tv = TEXT_B3_1.get(title)
+        if tv:
+            row["printed_points"] = {}
+            for (key, q), v in tv.items():
+                m = dict(series[key]).get(q)
+                assert m is not None and abs(m - v) < 0.15, (title, key, q, m, v)
+                row["printed_points"].setdefault(key, {})[q] = {"v": v, "src": "printed", "t": f"{v}%", "measured": m, "where": "text p.38"}
+        rows.append(row)
+    assert len(rows) == 7, [r["label"] for r in rows]
+    d = header(pno, "FIGURE B3.1", chapter=3, section="3.2", box="BOX 3.2", partner="Coursera",
+               chart={"kind": "line-panels", "unit": "%", "x": "quarter", "points_src": "measured"},
+               series=[{"key": "consumer", "label": "Consumer"}, {"key": "enterprise", "label": "Enterprise"}], rows=rows)
+    d["note_points"] = ("Quarterly values are measured from the chart lines; Coursera's figures are not printed in the chart. "
+                        "Where a line has no corner at a quarter, that quarter is not listed.")
+    return d
+
+
+FIGURES.append(box_3_2)
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+
+    names = sys.argv[1:]
+    for f in FIGURES:
+        if names and f.__name__ not in names:
+            continue
+        d = f()
+        print(f.__name__, d["title"], "|", d["subtitle"][:60], "| rows", len(d["rows"]))
+        for r in d["rows"][:3] + d["rows"][-2:]:
+            print("   ", json.dumps(r)[:220])

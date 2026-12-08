@@ -213,3 +213,30 @@ def strip(rows):
         r.pop("_segs", None)
         r.pop("y", None)
     return rows
+
+
+def line_legend(pno, box):
+    """Legend of short stroked line samples, each followed by its label."""
+    pg = page(pno)
+    samples = [o for o in pg.p.objects.get("line", []) + pg.p.objects.get("curve", []) if box.contains(o) and o["x1"] - o["x0"] < 20]
+    words = pg.words(box)
+    out = []
+    samples.sort(key=lambda o: o["x0"])
+    for i, s in enumerate(samples):
+        nxt = [o["x0"] for o in samples if o["x0"] > s["x1"] and abs(cy(o) - cy(s)) < 3]
+        x_end = min(nxt) if nxt else 1e9
+        ws = [w for w in words if abs(cy(w) - cy(s)) < 4 and s["x1"] <= w["x0"] < x_end]
+        out.append({"label": text_of(sorted(ws, key=lambda w: w["x0"])), "colour": colour(s.get("stroking_color"))})
+    return out
+
+
+def polyline(pno, plot: Box, stroke, xaxis: Axis, yaxis: Axis, xdigits=3, ydigits=2, tol=0.02):
+    """Vertices of the stroked path in a given colour, converted to data coordinates (measured)."""
+    pg = page(pno)
+    cs = [c for c in pg.curves(plot) if not c.get("fill") and near(colour(c.get("stroking_color")), stroke, tol)]
+    assert cs, (pno, stroke)
+    pts = []
+    for c in sorted(cs, key=lambda c: c["x0"]):
+        for x, y in c["pts"]:
+            pts.append([round(xaxis(x), xdigits), round(yaxis(y), ydigits)])
+    return pts

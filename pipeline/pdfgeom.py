@@ -229,6 +229,9 @@ class Axis:
     def length(self, d):
         return abs(self.k * d)
 
+    def inv(self, value):
+        return (value - self.b) / self.k
+
 
 def ticks_from_words(words, axis="x"):
     """Numeric tick labels -> (centre position, value)."""
@@ -401,4 +404,84 @@ def source_note(pno: int, after_y: float = 0):
             block.extend(ln["ws"])
             last = ln["top"]
         out[key[:-1].lower()] = text_of(block)
+    return out
+
+
+def assign(cost):
+    """Minimum-cost one-to-one assignment (Hungarian algorithm). cost: n x m list, n <= m.
+    Returns list of column indices, one per row."""
+    n, m = len(cost), len(cost[0])
+    INF = float("inf")
+    u, v = [0.0] * (n + 1), [0.0] * (m + 1)
+    p, way = [0] * (m + 1), [0] * (m + 1)
+    for i in range(1, n + 1):
+        p[0] = i
+        j0 = 0
+        minv = [INF] * (m + 1)
+        used = [False] * (m + 1)
+        while True:
+            used[j0] = True
+            i0, delta, j1 = p[j0], INF, 0
+            for j in range(1, m + 1):
+                if not used[j]:
+                    cur = cost[i0 - 1][j - 1] - u[i0] - v[j]
+                    if cur < minv[j]:
+                        minv[j], way[j] = cur, j0
+                    if minv[j] < delta:
+                        delta, j1 = minv[j], j
+            for j in range(m + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while True:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+            if j0 == 0:
+                break
+    res = [0] * n
+    for j in range(1, m + 1):
+        if p[j]:
+            res[p[j] - 1] = j - 1
+    return res
+
+
+def text_lines(words, gap=4, ytol=1.5):
+    """Group words into single-line labels (left to right, small gaps)."""
+    lines = []
+    for w in sorted(words, key=lambda w: (round(w["top"]), w["x0"])):
+        for l in lines:
+            if abs(l[-1]["top"] - w["top"]) < ytol and 0 <= w["x0"] - l[-1]["x1"] < gap:
+                l.append(w)
+                break
+        else:
+            lines.append([w])
+    return [{"text": text_of(l), "x0": l[0]["x0"], "x1": l[-1]["x1"], "top": min(w["top"] for w in l), "bottom": max(w["bottom"] for w in l), "y": cy(l[0])} for l in lines]
+
+
+def label_points(points, labels, leaders=(), max_cost=16):
+    """Match labelled points: each label is anchored at its left/right edge or at the far end of a leader line."""
+    import math
+
+    anchors = []
+    for lab in labels:
+        mid = (lab["x0"] + lab["x1"]) / 2
+        a = [(lab["x0"] - 1, lab["y"]), (lab["x1"] + 1, lab["y"]), (mid, lab["top"] - 3), (mid, lab["bottom"] + 3)]
+        for ln in leaders:
+            ends = [tuple(ln["pts"][0]), tuple(ln["pts"][-1])]
+            for e1, e2 in (ends, ends[::-1]):
+                if any(math.hypot(e1[0] - ax, e1[1] - ay) < 4 for ax, ay in a[:4]):
+                    a.append((e2[0], e2[1]))
+        anchors.append(a)
+    cost = [[min(math.hypot(p["x"] - ax, p["y"] - ay) for ax, ay in anchors[i]) for p in points] for i in range(len(labels))]
+    res = assign(cost)
+    out = []
+    for i, j in enumerate(res):
+        assert cost[i][j] < max_cost, (labels[i]["text"], cost[i][j])
+        out.append((labels[i], points[j], cost[i][j]))
     return out
