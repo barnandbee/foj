@@ -155,7 +155,7 @@ export function attachDropdown(input, dd, onPick) {
       }
     }
     const qh = '#' + queryHash(q)
-    html += `<a role="option" id="opt-${items.length}" href="${esc(qh)}" class="dd-i dd-all"><span class="dd-n">${passages.length ? `${passages.length.toLocaleString('en-GB')} report passages mention “${esc(q.trim())}”` : `No report passages match “${esc(q.trim())}”`}</span><span class="dd-s">See all results</span></a>`
+    html += `<a role="option" id="opt-${items.length}" href="${esc(qh)}" class="dd-i dd-all"><span class="dd-n">${passages.length ? `${passages.length.toLocaleString('en-GB')} report ${passages.length === 1 ? 'passage matches' : 'passages match'} “${esc(q.trim())}”` : `No report passages match “${esc(q.trim())}”`}</span><span class="dd-s">See all results</span></a>`
     items.push(qh)
     if (!hits.length && !passages.length) html = `<p class="dd-empty">Nothing matches “${esc(q.trim())}”. Try fewer or shorter words.</p>` + html.slice(html.indexOf('<a role="option"'))
     dd.innerHTML = html
