@@ -32,7 +32,7 @@ function ix() {
 }
 const isLinked = (id) => ix().theoryThemes.has(id) || ix().theorySkills.has(id)
 
-// Reading notes on a theory, from the confidence the site owner's notes give it.
+// Reading notes on a theory, from the confidence the owner's collated notes give it.
 function flag(t) {
   if (!t.summary) return 'MARCR lists this theory, but no summary of it has been confirmed yet.'
   if (t.confidence === 'low') return 'This summary has not yet been checked against the original source. Treat it as a starting point for reading.'
@@ -104,7 +104,7 @@ export function research() {
       'Career theory and research',
       `<p class="lede">Where career theories and other research on work, skills and guidance connect with the themes of the Future of Jobs Report 2027. Each theme quotes the report, then lists theories and papers that help read it.</p>
   <p class="facts"><span><strong>${themes.length}</strong> themes</span><span><a href="#research--theories"><strong>${theories.length}</strong> career theories</a></span><span><a href="#research--papers"><strong>${papers.length}</strong> papers and reports</a></span></p>
-  <p class="site-note">This section is site editorial. The themes, summaries and links are the site’s reading of where career theory and other research connect with the report, not WEF text. Report text is quoted verbatim with its page number; values are as printed in the report.</p>`,
+  <p class="site-note">This section is site editorial. The themes, and the links between them and the report, are the site’s reading of where career theory and other research connect with the report, not WEF text. Theory summaries and notes were collated by the site owner from the sources listed. Report text is quoted verbatim with its page number; values are as printed in the report.</p>`,
     )}
 <section class="band-x"><h2>Themes</h2><div class="r-grid">${cards}</div></section>
 <section class="band-x tint"><h2>Skills and career theory</h2>
@@ -156,6 +156,14 @@ ${pl ? `<div><h2>Papers and reports <span class="count">${th.papers.length}</spa
 }
 
 // ---------- theory ----------
+// Where a theory's summary and notes come from: the owner collated them from MARCR and the sources listed.
+function sourceNote(t) {
+  const marcr = t.source === 'marcr' ? 'the MARCR list of career theories' : ''
+  if (!t.summary) return `The name, family and theorists come from ${marcr || 'the site owner’s reading'}.`
+  const from = [marcr, t.ref || t.links?.length ? 'the sources listed here' : ''].filter(Boolean).join(' and ') || 'published sources'
+  return `The summary, concepts, strengths and criticisms were collated by the site owner from ${from}.`
+}
+
 export function theory(t) {
   const note = flag(t)
   const inThemes = ix().theoryThemes.get(t.id) || []
@@ -180,7 +188,7 @@ ${part('Strengths', t.strengths ? `<p>${esc(t.strengths)}</p>` : '')}
 ${part('Criticisms and limitations', t.criticisms ? `<p>${esc(t.criticisms)}</p>` : '')}
 ${part('Key reference', t.ref ? `<p class="r-cite">${esc(t.ref)}</p>` : '')}
 ${part('Links', t.links?.length ? `<ul class="plain">${t.links.map((l) => `<li>${ext(l.url, esc(l.label || l.url))}</li>`).join('')}</ul>` : '')}
-<p class="site-note">${t.summary ? 'The summary, concepts, strengths and criticisms come from the site owner’s notes, which follow the MARCR list of career theories.' : 'The name, family and theorists follow the MARCR list of career theories.'} They are not WEF text.</p>
+<p class="site-note">${sourceNote(t)} They are not WEF text.</p>
 </section>
 ${
   inThemes.length || inSkills.length
@@ -246,7 +254,7 @@ export function theories() {
     html: `${head(
       '<a href="#research">Research</a>',
       'Career theories',
-      `<p class="lede">${all.length} career theories and models in ${Object.keys(families).length} families, following the MARCR list of career theories with additions from the site owner’s reading. ${linked.length} are linked to themes or skills in the report.</p>
+      `<p class="lede">${all.length} career theories and models in ${Object.keys(families).length} families. Their summaries and notes were collated by the site owner from the sources listed on each theory’s page, starting from the MARCR list of career theories. ${linked.length} are linked to themes or skills in the report.</p>
 ${filterBox('Filter', 'Name, theorist or concept')}${showChips(all.length, linked.length)}<p class="r-meta" id="rcount" aria-live="polite"></p>`,
     )}
 <div class="band-x results r-catalogue">${groups}</div>`,

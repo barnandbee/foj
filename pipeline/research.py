@@ -22,7 +22,7 @@ DATA = ROOT / "site" / "public" / "data"
 THEORIES = Path(__file__).parent / "research" / "theories.json"
 
 SOURCE = {
-    "theories": "Theory list follows the MARCR ‘Career Theories and Theorists’ page, with additions from the site owner’s reading.",
+    "theories": "Theory summaries and notes were collated by the site owner from the sources listed for each theory, starting from the MARCR ‘Career Theories and Theorists’ page.",
     "theories_url": "https://marcr.net/marcr-for-career-professionals/career-theory/career-theories-and-theorists/",
     "papers": "Reading list from the site owner’s library of career guidance, future-of-work and education research.",
 }

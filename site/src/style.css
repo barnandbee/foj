@@ -85,7 +85,8 @@ section.band-x + section.band-x:not(.tint) { padding-top: 0; }
 
 /* sign-in screen (gate.js) */
 body.locked .top .qbox, body.locked .nav, body.locked .foot-links { display: none; }
-.gate { max-width: 560px; padding-block: clamp(40px, 8vw, 96px) !important; }
+.gate { padding-block: clamp(40px, 8vw, 96px) !important; }
+.gate > * { max-width: 560px; }
 .gate-form { display: grid; gap: 14px; max-width: 360px; margin: 8px 0 20px; }
 .gate-form label { display: grid; gap: 4px; font-size: 15px; color: var(--ink2); }
 .gate-form input { height: 44px; padding: 0 12px; font: 16px var(--sans); border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--bg); color: var(--ink); }
@@ -411,7 +412,8 @@ table.mini th { text-align: left; font-weight: 400; padding: 4px 16px 4px 0; }
 .res-list .muted { font-size: 13px; white-space: nowrap; }
 .filters { margin-top: 16px; }
 .prevnext { display: flex; justify-content: space-between; gap: 16px; padding-block: 24px 48px; border-top: 1px solid var(--rule); }
-.prose { max-width: 80ch; }
+/* cap the text, not the section: a band-x section's side padding grows with the window */
+.prose > * { max-width: 80ch; }
 .prose ol { padding-left: 22px; }
 .prose li { margin-bottom: 10px; }
 

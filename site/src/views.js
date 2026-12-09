@@ -498,7 +498,7 @@ export function searchPage(q) {
 <form class="qbox big" id="pagesearch" role="search" autocomplete="off"><label for="q-page" class="vh">Search</label><input id="q-page" type="search" value="${esc(q)}" spellcheck="false" aria-autocomplete="list" aria-controls="dd-page" aria-expanded="false"><button type="submit">Search</button><div class="dd" id="dd-page" role="listbox" hidden></div></form>
 ${none ? '' : filters}</section>
 <div class="band-x results">${none ? `<p>Nothing in the report matches “${esc(q)}”. Search allows small typos; try fewer or shorter words.</p>` : sections + pass}</div>
-${terms.length ? `<p class="band-x site-note">Matched words: ${esc(terms.slice(0, 12).join(', '))}. Close spellings count as matches.</p>` : ''}`,
+${terms.length ? `<div class="band-x"><p class="site-note">Matched words: ${esc(terms.slice(0, 12).join(', '))}. Close spellings count as matches.</p></div>` : ''}`,
     after: (root) => {
       root.querySelector('.filters')?.addEventListener('click', (e) => {
         const b = e.target.closest('button')
