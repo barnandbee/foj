@@ -49,3 +49,11 @@ npm run build           # static build in site/dist
 ## Deploying
 
 `.github/workflows/pages.yml` builds `site/` and deploys it with GitHub Pages on every push to `main` that touches `site/`, or when run by hand from the Actions tab. In the repository settings, set **Pages → Source** to **GitHub Actions**.
+
+### Sign-in
+
+The deployed site opens with a sign-in screen. Its username and password are two repository secrets, `SITE_USERNAME` and `SITE_PASSWORD` (**Settings → Secrets and variables → Actions**). The workflow stops without deploying if either is missing. To change them, update the secrets and re-run the workflow from the Actions tab; everyone then signs in again. The username is not case-sensitive.
+
+Only a SHA-256 hash of the two goes into the build. The sign-in keeps casual visitors out; it is not encryption. The repository is public, so the data files can still be read on GitHub and fetched by anyone who knows their addresses. The site also asks search engines not to index it.
+
+Local builds have no sign-in screen unless you set the same two variables: `SITE_USERNAME=… SITE_PASSWORD=… npm run build`.

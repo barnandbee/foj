@@ -58,6 +58,11 @@ Added at the site owner's request: a separate tab linking the report to career t
 - Rank all economies on any metric, with a world map (Part II).
 - Shareable deep links for every view (hash-based URLs so they work on GitHub Pages).
 
+## Access
+
+- A sign-in screen with one shared username and password, set as repository secrets, keeps casual visitors out. It is a light barrier, not encryption: the repository and data files stay public.
+- Pages ask search engines not to index the site.
+
 ## Out of scope
 
 - Export to CSV/PNG (not requested).

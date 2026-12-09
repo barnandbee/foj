@@ -32,7 +32,18 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - run: npm run build
+      # The sign-in screen's username and password come from repository secrets
+      # (Settings > Secrets and variables > Actions). Only a hash of them reaches the site.
+      - name: Build
+        env:
+          SITE_USERNAME: ${{ secrets.SITE_USERNAME }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          if [ -z "$SITE_USERNAME" ] || [ -z "$SITE_PASSWORD" ]; then
+            echo "::error::Add the repository secrets SITE_USERNAME and SITE_PASSWORD (Settings > Secrets and variables > Actions) to set the site's sign-in. Nothing was deployed."
+            exit 1
+          fi
+          npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/dist

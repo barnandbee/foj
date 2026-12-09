@@ -6,6 +6,7 @@ import { attachDropdown, buildIndex, hashQuery } from './search.js'
 import { browse, chaptersIndex, figurePage, home, method, notFound, profile, reader, searchPage } from './views.js'
 import { compare, economies, rank } from './part2.js'
 import { papers, research, theme, theories, theory } from './research.js'
+import { gate, hasLogin, signOut, unlocked } from './gate.js'
 
 const main = document.getElementById('main')
 const tipEl = document.getElementById('tip')
@@ -172,6 +173,15 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- boot ----------
 async function boot() {
+  if (!unlocked()) {
+    await gate(main)
+    main.innerHTML = '<p class="loading band-x" id="loading">Loading report data…</p>'
+  }
+  const out = document.getElementById('signout')
+  if (hasLogin && out) {
+    out.hidden = false
+    out.addEventListener('click', signOut)
+  }
   const loading = document.getElementById('loading')
   try {
     await load((bytes) => (loading.textContent = `Loading report data… ${(bytes / 1048576).toFixed(1)} MB`))
