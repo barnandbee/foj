@@ -181,3 +181,68 @@ def mentions(ents, passages):
         pats = [re.compile(r"(?<![a-z0-9])" + re.escape(n.lower()) + r"(?![a-z0-9])") for n in _names(e)]
         e["mentions"] = [pid for pid, t in texts if any(p.search(t) for p in pats)]
     return ents
+
+
+# ---------------------------------------------------------------- Part II profiles
+
+# WEF's Part II wording of a Figure 5.6 practice (profile label -> Figure 5.6 label)
+PRACTICE_VARIANTS = {
+    "Removing degree requirements and conduct skills-based hiring": "Removing degree requirements and conducting skills-based hiring",
+}
+# Part II rows that are also bars in a Part I figure (same survey question, global level)
+DIM_FIGS = {"talent": "fig-5-6", "policy": "fig-5-9", "workforce_strategies": "fig-5-3", "ai_strategies": "fig-5-13"}
+
+
+def _norm(s):
+    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+
+
+def link_profiles(ents_list, data, figs_list):
+    """Link profile label tables to entities and Part I figure rows; add economy entities.
+
+    Returns the extended entity list. Roles named only in a profile become job entities of their own.
+    """
+    from entities import match_skill, match_trend
+
+    ents = {e["id"]: e for e in ents_list}
+    figs = {f["id"]: f for f in figs_list}
+    dims = data["dims"]
+    for d in dims["trends"]:
+        d["entity"] = match_trend(d["label"])
+    for d in dims["skills"]:
+        d["entity"] = match_skill(d["label"])
+    jidx = {}
+    for e in ents.values():
+        if e["type"] == "job":
+            for n in [e["name"], e.get("full_name"), *e.get("labels", [])]:
+                if n:
+                    jidx[norm_job(n)] = e["id"]
+    for d in dims["roles"]:
+        eid = jidx.get(norm_job(d["label"]))
+        if eid is None:
+            eid = "job:" + slug(d["label"])
+            ents[eid] = {"id": eid, "type": "job", "name": d["label"], "only_in": "part2", "refs": [], "labels": []}
+            jidx[norm_job(d["label"])] = eid
+        d["entity"] = eid
+    for dim, fid in DIM_FIGS.items():
+        rows = {_norm(r["label"]): i for i, r in enumerate(figs[fid]["rows"])}
+        for d in dims[dim]:
+            i = rows.get(_norm(PRACTICE_VARIANTS.get(d["label"], d["label"])))
+            if i is None:
+                raise KeyError(f"{dim}: no {fid} row for {d['label']!r}")
+            d["fig"], d["row"] = fid, i
+    for p in data["profiles"]:
+        if p["type"] == "economy":
+            ents[p["id"]] = {"id": p["id"], "type": "economy", "name": p["name"], "refs": [], "labels": []}
+        if p["id"] not in ents:
+            raise KeyError(f"profile {p['name']} ({p['pages'][0]}): no entity {p['id']}")
+        ents[p["id"]]["profile"] = p["pages"]
+    # how many profiles list each linked entity (shown on entity pages and used in search)
+    sec_dim = {"trends": "trends", "roles": "roles", "core_skills": "skills", "rising_skills": "skills"}
+    for p in data["profiles"]:
+        for sec, dim in sec_dim.items():
+            for r in p[sec]:
+                e = ents[dims[dim][r["k"]]["entity"]]
+                e.setdefault("in_profiles", {}).setdefault(sec, 0)
+                e["in_profiles"][sec] += 1
+    return list(ents.values())

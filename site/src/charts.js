@@ -62,7 +62,7 @@ function axisRow(min, max, unit, cols, n = 5) {
   const u = unit === '%' ? '%' : ''
   return `<div class="r axis" style="--cols:${cols}"><div></div><div class="rt">${t
     .map((x) => `<span style="left:${pct(((x - min) / (max - min)) * 100)}">${esc(num(x))}${u}</span>`)
-    .join('')}</div></div>`
+    .join('')}</div>${'<div class="rv"></div>'.repeat(Math.max(0, cols.split(' ').length - 2))}</div>`
 }
 
 // Rows grouped under headings when the row's group changes.
@@ -110,12 +110,19 @@ function barTrack(x0, x1, colour, tipText, cls = '') {
   return `<i class="bar ${neg ? 'neg' : ''} ${cls}" style="left:${pct(a)};width:${pct(w)};background:${colour}" data-tip="${tipText}"></i>`
 }
 
+// The global benchmark of a row, drawn as the report draws it: an open diamond.
+function markTrack(P, r, fig, key, unit) {
+  const rec = r.values?.[key]
+  if (v(rec) === null) return ''
+  return `<b class="mark" style="left:${pct(P(rec.v))}" data-tip="${tip(valText(rec, unit), `${r.label}: ${seriesLabel(fig, key)}`, srcNote(rec))}"></b>`
+}
+
 function kBar(fig, o) {
   const c = fig.chart
   const S = fig.series || []
   const key = c.value || S[0].key
-  const extra = S.filter((s) => s.key !== key)
-  const vals = fig.rows.map((r) => v(r.values?.[key])).filter(isNum)
+  const extra = S.filter((s) => s.key !== key && !s.nocol)
+  const vals = fig.rows.flatMap((r) => [v(r.values?.[key]), c.marker ? v(r.values?.[c.marker]) : null]).filter(isNum)
   const min = Math.min(c.min ?? 0, 0, ...vals)
   const max = Math.max(c.max ?? 0, ...vals)
   const P = (x) => ((x - min) / (max - min)) * 100
@@ -133,15 +140,16 @@ function kBar(fig, o) {
     const hl = isHl(r, o) || (c.highlight && r.label === c.highlight)
     return `<div class="r ${hl ? 'hl' : ''}" style="--cols:${cols}" data-label="${esc(r.label)}">
       <div class="rl">${rowLabel(r, o)}</div>
-      <div class="rt">${x === null ? '' : barTrack(P(0), P(x), colourOf(r), tip(valText(rec, c.unit), r.label, srcNote(rec)), rec.src)}</div>
+      <div class="rt">${x === null ? '' : barTrack(P(0), P(x), colourOf(r), tip(valText(rec, c.unit), r.label, srcNote(rec)), rec.src)}${c.marker ? markTrack(P, r, fig, c.marker, c.unit) : ''}</div>
       <div class="rv">${val(rec, c.unit, r.label)}</div>
       ${extra.map((s) => `<div class="rv">${val(r.values?.[s.key], s.key === 'pairs' ? '' : c.unit, `${r.label}: ${s.label}`)}</div>`).join('')}
     </div>`
   }
   const body = byPanel(fig.rows)
-    .map((p) => `${p.name ? `<h4 class="panel">${esc(p.name)}</h4>` : ''}<div class="rows">${head}${grouped(p.rows, (r) => r.group || (catKey ? r[catKey] : ''), row)}${axisRow(min, max, c.unit, cols)}</div>`)
+    .map((p) => `${p.name ? `<h4 class="panel">${esc(p.name)}</h4>` : ''}<div class="rows">${head}${grouped(p.rows, (r) => (c.nogroup ? '' : r.group || (catKey ? r[catKey] : '')), row)}${axisRow(min, max, c.unit, cols)}</div>`)
     .join('')
-  const leg = catKey ? legend(cats.map((k, i) => [k, CAT(i)])) : ''
+  const markLeg = c.marker ? [[seriesLabel(fig, c.marker), 'var(--ink)', 'diamond']] : []
+  const leg = catKey ? legend(cats.map((k, i) => [k, CAT(i)]).concat(markLeg)) : c.marker ? legend([[seriesLabel(fig, key), 'var(--one)'], ...markLeg]) : ''
   return leg + filterBox(fig.rows.length) + body
 }
 
@@ -153,7 +161,7 @@ function kDiverging(fig, o, rows = fig.rows) {
   const dot = c.dot
   const colKeys = S.filter((s) => !s.side && s.key !== dot).map((s) => s.key)
   const col = seriesColours([...L, ...R])
-  const all = rows.flatMap((r) => [...L, ...R].map((s) => v(r.values?.[s.key]))).filter(isNum)
+  const all = rows.flatMap((r) => [...L, ...R].map((s) => v(r.values?.[s.key])).concat(c.marker ? [v(r.values?.[c.marker])] : [])).filter(isNum)
   const min = c.min ?? -Math.max(...all)
   const max = c.max ?? Math.max(...all)
   const P = (x) => ((x - min) / (max - min)) * 100
@@ -179,13 +187,14 @@ function kDiverging(fig, o, rows = fig.rows) {
       x += m
     }
     const d = dot ? r.values?.[dot] : null
-    if (v(d) !== null) bars += `<b class="dot" style="left:${pct(P(d.v))}" data-tip="${tip(valText(d, c.unit), `${r.label}: ${seriesLabel(fig, dot)}`, srcNote(d))}"></b>`
+    if (v(d) !== null) bars += c.dot_style === 'line' ? `<b class="netline" style="left:${pct(P(d.v))}" data-tip="${tip(valText(d, c.unit), `${r.label}: ${seriesLabel(fig, dot)}`, srcNote(d))}"></b>` : `<b class="dot" style="left:${pct(P(d.v))}" data-tip="${tip(valText(d, c.unit), `${r.label}: ${seriesLabel(fig, dot)}`, srcNote(d))}"></b>`
+    if (c.marker) bars += markTrack(P, r, fig, c.marker, c.unit)
     return `<div class="r ${isHl(r, o) ? 'hl' : ''}" style="--cols:${cols}" data-label="${esc(r.label)}">
       <div class="rl">${rowLabel(r, o)}</div><div class="rt"><span class="zero" style="left:${pct(P(0))}"></span>${bars}</div>
       ${shown.map((s) => `<div class="rv">${val(r.values?.[s.key], c.unit, `${r.label}: ${s.label}`)}</div>`).join('')}
     </div>`
   }
-  const leg = legend([...L, ...R].map((s) => [s.label, col[s.key]]).concat(dot ? [[seriesLabel(fig, dot), 'var(--ink)', 'dot']] : []))
+  const leg = legend([...L, ...R].map((s) => [s.label, col[s.key]]).concat(dot ? [[seriesLabel(fig, dot), 'var(--ink)', c.dot_style === 'line' ? 'tick' : 'dot']] : [], c.marker ? [[seriesLabel(fig, c.marker), 'var(--ink)', 'diamond']] : []))
   const body = byPanel(rows)
     .map((p) => `${p.name ? `<h4 class="panel">${esc(p.name)}</h4>` : ''}<div class="rows">${head}${grouped(p.rows, (r) => r.group, row)}${axisRow(min, max, c.unit, cols)}</div>`)
     .join('')
@@ -317,17 +326,18 @@ function kHeatmap(fig, o) {
 function kDots(fig, o) {
   const c = fig.chart
   const kind = c.kind
-  let S = (fig.series || []).filter((s) => !s.column)
+  let S = (fig.series || []).filter((s) => !s.column && s.key !== c.marker)
   const col = kind === 'dumbbell' ? { [S[0].key]: 'var(--s2)', [S[1]?.key]: 'var(--s1)' } : seriesColours(S)
   if (c.highlight) col[c.highlight] = 'var(--ink)'
-  const vals = fig.rows.flatMap((r) => S.map((s) => v(r.values?.[s.key]))).filter(isNum)
+  const vals = fig.rows.flatMap((r) => S.map((s) => v(r.values?.[s.key])).concat(c.marker ? [v(r.values?.[c.marker])] : [])).filter(isNum)
   const medians = (fig.medians || []).map((m) => v(m.value)).filter(isNum)
   let min = c.min ?? Math.min(0, ...vals)
   let max = c.max ?? Math.max(...vals, ...medians)
   if (min === max) max = min + 1
   const P = (x) => ((x - min) / (max - min)) * 100
-  const cols = `minmax(9em,17em) minmax(0,1fr)${' 4.2em'.repeat(S.length)}`
-  const head = S.length > 1 ? `<div class="r head" style="--cols:${cols}"><div></div><div></div>${S.map((s) => `<div class="rv">${esc(s.label)}</div>`).join('')}</div>` : ''
+  const MS = c.marker ? [(fig.series || []).find((s) => s.key === c.marker)] : []
+  const cols = `minmax(9em,17em) minmax(0,1fr)${' 4.2em'.repeat(S.length + MS.length)}`
+  const head = S.length > 1 ? `<div class="r head" style="--cols:${cols}"><div></div><div></div>${[...S, ...MS].map((s) => `<div class="rv">${esc(s.label)}</div>`).join('')}</div>` : ''
   const row = (r) => {
     const xs = S.map((s) => [s, r.values?.[s.key]]).filter(([, rec]) => v(rec) !== null)
     let line = ''
@@ -340,9 +350,10 @@ function kDots(fig, o) {
     const medMark = med && v(med.value) !== null ? `<span class="median" style="left:${pct(P(med.value.v))}"></span>` : ''
     const dots = xs.map(([s, rec]) => `<b class="dot ${s.key === c.highlight ? 'big' : ''}" style="left:${pct(P(rec.v))};--c:${col[s.key]}" data-tip="${tip(valText(rec, c.unit), `${r.label}: ${s.label}`, srcNote(rec))}"></b>`).join('')
     const origins = r.origins ? `<div class="origins">Main origin industries: ${r.origins.map((x) => `${esc(x.industry)} ${val(x.share, '%', `${r.label} ← ${x.industry}`)}`).join(', ')}</div>` : ''
-    return `<div class="r ${isHl(r, o) ? 'hl' : ''}" style="--cols:${cols}" data-label="${esc(r.label)}"><div class="rl">${rowLabel(r, o)}${origins}</div><div class="rt">${medMark}${line}${dots}</div>${S.map((s) => `<div class="rv">${val(r.values?.[s.key], c.unit === 'rank' ? '' : c.unit, `${r.label}: ${s.label}`)}</div>`).join('')}</div>`
+    const mk = c.marker ? markTrack(P, r, fig, c.marker, c.unit) : ''
+    return `<div class="r ${isHl(r, o) ? 'hl' : ''}" style="--cols:${cols}" data-label="${esc(r.label)}"><div class="rl">${rowLabel(r, o)}${origins}</div><div class="rt">${medMark}${line}${mk}${dots}</div>${[...S, ...MS].map((s) => `<div class="rv">${val(r.values?.[s.key], c.unit === 'rank' ? '' : c.unit, `${r.label}: ${s.label}`)}</div>`).join('')}</div>`
   }
-  const leg = S.length > 1 ? legend(S.map((s) => [s.label, col[s.key], 'dot'])) : ''
+  const leg = S.length > 1 || MS.length ? legend(S.map((s) => [s.label, col[s.key], 'dot']).concat(MS.map((s) => [s.label, 'var(--ink)', 'diamond']))) : ''
   const medLeg = fig.medians ? legend([['Median of all jobs in the group (printed in the report)', 'var(--ink)', 'tick']]) : ''
   const body = byPanel(fig.rows)
     .map((p) => {

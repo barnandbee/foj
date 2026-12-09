@@ -1,4 +1,4 @@
-"""Run every Part I extractor and write the JSON the site reads.
+"""Run every Part I extractor and the Part II profile reader, and write the JSON the site reads.
 
     python3 build.py            # write site/public/data/figures/*.json
     python3 build.py --qa       # also print titles, sources and value counts for review
@@ -16,6 +16,7 @@ import part1_ch12
 import part1_ch3
 import part1_ch4
 import part1_ch5
+import part2
 import report_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -96,6 +97,15 @@ def main(qa=False):
         sys.exit(1)
     figs.sort(key=chapter_order)
     entities = link.link(figs)
+    t0 = time.time()
+    profiles, p2_problems = part2.build()
+    if p2_problems:
+        print("\n".join(p2_problems[:80]))
+        sys.exit(1)
+    entities = link.link_profiles(entities, profiles, figs)
+    profiles.pop("counts")
+    (OUT.parent / "profiles.json").write_text(json.dumps(profiles, ensure_ascii=False, separators=(",", ":")))
+    print(f"wrote {len(profiles['profiles'])} profiles ({time.time() - t0:.0f}s)")
     passages = report_text.build()
     link.mentions(entities, passages)
     (OUT.parent / "entities.json").write_text(json.dumps(entities, ensure_ascii=False, separators=(",", ":")))

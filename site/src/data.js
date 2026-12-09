@@ -6,6 +6,7 @@ export const TYPES = {
   trend: { one: 'Macrotrend', many: 'Macrotrends', route: 'trends' },
   industry: { one: 'Industry', many: 'Industries', route: 'industries' },
   region: { one: 'Region', many: 'Regions', route: 'regions' },
+  economy: { one: 'Economy', many: 'Economies', route: 'economies' },
   family: { one: 'Macrotrend family', many: 'Macrotrend families', route: 'trends' },
   category: { one: 'Skill category', many: 'Skill categories', route: 'skills' },
   cluster: { one: 'Industry cluster', many: 'Industry clusters', route: 'industries' },
@@ -20,6 +21,9 @@ export const D = {
   passages: [],
   pas: new Map(),
   toc: [],
+  // Part II: profiles.json with label tables (dims), title template (text) and global benchmarks
+  P: null,
+  prof: new Map(),
 }
 
 export const entHash = (id) => id.replace(':', '-')
@@ -56,12 +60,15 @@ async function getJSON(url, onBytes) {
 export async function load(progress) {
   let bytes = 0
   const tick = (n) => progress((bytes += n))
-  const [figs, ents, passages, toc] = await Promise.all([
+  const [figs, ents, passages, toc, P] = await Promise.all([
     getJSON('data/figures.json', tick),
     getJSON('data/entities.json', tick),
     getJSON('data/report/passages.json', tick),
     getJSON('data/report/toc.json', tick),
+    getJSON('data/profiles.json', tick),
   ])
+  D.P = P
+  for (const p of P.profiles) D.prof.set(p.id, p)
   D.figs = figs
   for (const f of figs) D.fig.set(f.id, f)
   D.ents = ents

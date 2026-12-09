@@ -4,6 +4,7 @@ import { D, TYPES, chapters, hashEnt, load } from './data.js'
 import { mount } from './charts.js'
 import { attachDropdown, buildIndex, hashQuery } from './search.js'
 import { browse, chaptersIndex, figurePage, home, method, notFound, profile, reader, searchPage } from './views.js'
+import { compare, economies, rank } from './part2.js'
 
 const main = document.getElementById('main')
 const tipEl = document.getElementById('tip')
@@ -15,6 +16,12 @@ function route() {
   if (!h) return home()
   if (h === 'search' || h.startsWith('search-')) return searchPage(hashQuery(h))
   if (['jobs', 'skills', 'trends', 'industries', 'regions'].includes(h)) return browse(h)
+  if (h === 'economies') return economies()
+  if (h === 'compare' || h.startsWith('compare--')) return compare(h.split('--').slice(1).map((x) => hashEnt(x)?.id).filter(Boolean))
+  if (h === 'rank' || h.startsWith('rank--')) {
+    const [, key, type] = h.split('--')
+    return rank(key, type)
+  }
   if (h === 'chapters' || h === 'report') return chaptersIndex()
   if (h === 'method') return method()
   if (D.fig.has(h)) {

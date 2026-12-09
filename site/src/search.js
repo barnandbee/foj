@@ -2,6 +2,7 @@
 import MiniSearch from 'minisearch'
 import { D, TYPES, entHash } from './data.js'
 import { esc } from './fmt.js'
+import { PROFILE_KIND, profileSearchText } from './part2.js'
 
 let EIX
 let PIX
@@ -20,13 +21,15 @@ export function buildIndex() {
   const docs = []
   for (const e of D.ents) {
     const extra = [e.category, e.family, e.full_name].filter(Boolean)
+    // Part II: a profile is found by what it lists (trends, roles, skills, practices) and its notable trends text
+    const prof = D.prof.get(e.id)
     docs.push({
       id: e.id,
       kind: e.type,
       name: e.name,
       alt: [...(e.labels || []), e.full_name || '', e.short_src === 'wef' ? e.short : ''].join(' · '),
-      body: '',
-      sub: [TYPES[e.type].one, ...extra.slice(0, 1)].join(' · '),
+      body: prof ? `${profileSearchText(prof)} · ${prof.notable}` : '',
+      sub: [TYPES[e.type].one, ...extra.slice(0, 1), prof && e.type !== 'economy' ? PROFILE_KIND[prof.type] : ''].filter(Boolean).join(' · '),
       href: '#' + entHash(e.id),
     })
   }
@@ -57,7 +60,10 @@ export function searchAll(q) {
   if (!q) return { items: [], passages: [] }
   const phrase = q.toLowerCase()
   const exact = (s) => (s.toLowerCase().includes(phrase) ? 1 : 0)
-  const items = run(EIX, q).sort((a, b) => exact(b.name) - exact(a.name) || b.score - a.score)
+  // A profile matched only on what it lists (not its name) goes in its own group, after the name matches.
+  const items = run(EIX, q)
+    .map((r) => (PROFILE_TYPES.has(r.kind) && !Object.values(r.match).some((f) => f.includes('name') || f.includes('alt')) ? { ...r, kind: 'inprofile' } : r))
+    .sort((a, b) => exact(b.name) - exact(a.name) || b.score - a.score)
   const passages = run(PIX, q)
     .map((r) => {
       const p = D.pas.get(r.id)
@@ -98,8 +104,10 @@ export function snippet(text, terms, width = 240) {
 export const KIND_LABEL = {
   ...Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, t.many])),
   figure: 'Figures and tables',
+  inprofile: 'Profiles that list it',
 }
-export const KIND_ORDER = ['job', 'skill', 'trend', 'industry', 'region', 'family', 'category', 'cluster', 'figure']
+export const KIND_ORDER = ['job', 'skill', 'trend', 'economy', 'industry', 'region', 'family', 'category', 'cluster', 'figure', 'inprofile']
+const PROFILE_TYPES = new Set(['economy', 'region', 'industry', 'cluster'])
 
 export const queryHash = (q) =>
   'search-' +
@@ -137,7 +145,7 @@ export function attachDropdown(input, dd, onPick) {
     items = []
     let n = 0
     for (const k of KIND_ORDER) {
-      const g = (groups[k] || []).slice(0, k === 'figure' ? 3 : 4)
+      const g = (groups[k] || []).slice(0, k === 'figure' || k === 'inprofile' ? 3 : 4)
       if (!g.length || n >= 12) continue
       html += `<div class="dd-g">${esc(KIND_LABEL[k])}</div>`
       for (const h of g) {

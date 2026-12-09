@@ -19,7 +19,9 @@ cd pipeline
 python3 build.py        # add --qa to print every figure's title, source and value counts
 ```
 
-This writes `site/public/data/`: one JSON file per figure, `figures.json` (all figures), `entities.json` (jobs, skills, trends, industries, regions and their figure references and passage mentions) and `report/passages.json` (report text with page numbers).
+This writes `site/public/data/`: one JSON file per figure, `figures.json` (all figures), `entities.json` (jobs, skills, trends, economies, industries, regions and their figure references and passage mentions), `profiles.json` (the 109 Part II profiles, pp.119–339) and `report/passages.json` (report text with page numbers).
+
+`build.py` stops if any Part II check fails: every profile must follow the same two-page template, ranks and track counts must agree, measured bars must match the printed net values, and the global benchmark must be identical across all profiles. `python3 part2.py <start page>` prints one profile as JSON, with any problems on stderr.
 
 ## Running the site
 

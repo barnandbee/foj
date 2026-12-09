@@ -3,6 +3,8 @@ import { D, TYPES, chapters, chapterOfPassage, entHash, figuresOfChapter } from 
 import { esc, isVal, num, plural, val, valText, SRC } from './fmt.js'
 import { renderChart, tableView } from './charts.js'
 import { KIND_LABEL, KIND_ORDER, queryHash, searchAll, snippet } from './search.js'
+import { PROFILE_KIND, inProfiles, profileBlock, wireProfile } from './part2.js'
+import { wireBrowse } from './browsetable.js'
 
 const typeOfRoute = { jobs: 'job', skills: 'skill', trends: 'trend', industries: 'industry', regions: 'region' }
 const chapterLabel = (ch) => (ch === 'annex' ? 'Annex' : `Chapter ${ch}`)
@@ -37,11 +39,17 @@ const KEY_COLS = {
   industry: [{ fig: 'fig-3-14', key: 'share', label: 'Training completion' }],
   region: [],
 }
+// Part II headline values for the types that have profiles
+const P2_COLS = [
+  { p2: 'churn', rank: 'churn', text: 'churn_title' },
+  { p2: 'disruption', rank: 'disruption', text: 'disruption_title' },
+  { p2: 'workforce_growth', rank: 'workforce-growth', text: 'wfsize_title' },
+]
 const GROUP_BY = { skill: 'category', trend: 'family', industry: 'cluster_id' }
 
 // ---------- home ----------
 export function home() {
-  const counts = ['job', 'skill', 'trend', 'industry', 'region'].map((t) => `${(D.byType[t] || []).length} ${TYPES[t].many.toLowerCase()}`)
+  const counts = ['job', 'skill', 'trend', 'industry', 'region', 'economy'].map((t) => `${(D.byType[t] || []).length} ${TYPES[t].many.toLowerCase()}`)
   const top = (t) => [...(D.byType[t] || [])].sort((a, b) => b.refs.length - a.refs.length)[0]
   const chips = ['skill', 'job', 'trend', 'industry'].map(top).filter(Boolean)
   const f24 = D.fig.get('fig-2-4')
@@ -57,9 +65,9 @@ export function home() {
   }
   const panels = f21 ? [...new Set(f21.rows.map((r) => r.panel))] : []
   const chs = chapters().filter((c) => c.num)
-  const browse = ['job', 'skill', 'trend', 'industry', 'region']
+  const browse = ['job', 'skill', 'trend', 'industry', 'region', 'economy']
     .map((t) => {
-      const list = [...(D.byType[t] || [])].sort((a, b) => b.refs.length + b.mentions.length - (a.refs.length + a.mentions.length)).slice(0, 6)
+      const list = [...(D.byType[t] || [])].sort((a, b) => b.refs.length + b.mentions.length - (a.refs.length + a.mentions.length) || a.name.localeCompare(b.name)).slice(0, 6)
       return `<div class="idx-col"><h3><a href="#${TYPES[t].route}">${esc(TYPES[t].many)}</a> <span class="count">${(D.byType[t] || []).length}</span></h3><ul>${list.map((e) => `<li><a href="#${entHash(e.id)}">${esc(e.name)}</a></li>`).join('')}</ul><a class="more" href="#${TYPES[t].route}">All ${esc(TYPES[t].many.toLowerCase())}</a></div>`
     })
     .join('')
@@ -110,19 +118,22 @@ export function home() {
 export function browse(route) {
   const type = typeOfRoute[route]
   const ents = [...(D.byType[type] || [])].sort((a, b) => a.name.localeCompare(b.name))
-  const cols = KEY_COLS[type] || []
+  const p2 = ['region', 'industry'].includes(type) ? P2_COLS.map((c) => ({ ...c, label: D.P.text[c.text] })) : []
+  const cols = [...(KEY_COLS[type] || []), ...p2]
+  const colVal = (e, c) => (c.p2 ? D.prof.get(e.id)?.[c.p2]?.value : refVal(e, c.fig, c.key))
+  const colUnit = (c) => (c.p2 ? '%' : D.fig.get(c.fig).chart.unit)
   const gKey = GROUP_BY[type]
   const groupName = (e) => (gKey === 'cluster_id' ? D.ent.get(e.cluster_id)?.name : e[gKey]) || ''
   const head = `<tr><th scope="col" data-sort="name" aria-sort="ascending"><button type="button">${esc(TYPES[type].one)}</button></th>${gKey ? `<th scope="col" data-sort="group"><button type="button">${gKey === 'cluster_id' ? 'Cluster' : gKey === 'family' ? 'Family' : 'Category'}</button></th>` : ''}${cols
-    .map((c, i) => `<th scope="col" class="n" data-sort="c${i}"><button type="button">${esc(c.label)}</button><a class="fref" href="#${c.fig}">${esc(D.fig.get(c.fig)?.ref.replace('Figure ', 'Fig. ') || '')}</a></th>`)
+    .map((c, i) => `<th scope="col" class="n" data-sort="c${i}"><button type="button">${esc(c.label)}</button>${c.p2 ? `<a class="fref" href="#rank--${c.rank}--${type}">Profiles</a>` : `<a class="fref" href="#${c.fig}">${esc(D.fig.get(c.fig)?.ref.replace('Figure ', 'Fig. ') || '')}</a>`}</th>`)
     .join('')}<th scope="col" class="n" data-sort="refs"><button type="button">Figures</button></th><th scope="col" class="n" data-sort="ment"><button type="button">Passages</button></th></tr>`
   const rows = ents
     .map((e) => {
-      const vals = cols.map((c) => refVal(e, c.fig, c.key))
+      const vals = cols.map((c) => colVal(e, c))
       return `<tr data-name="${esc(e.name.toLowerCase())}" data-group="${esc(groupName(e))}" ${vals.map((x, i) => `data-c${i}="${isVal(x) && typeof x.v === 'number' ? x.v : ''}"`).join(' ')} data-refs="${e.refs.length}" data-ment="${e.mentions.length}">
         <th scope="row"><a href="#${entHash(e.id)}">${esc(e.name)}</a>${e.only_in ? ' <span class="tag">one figure only</span>' : ''}</th>
         ${gKey ? `<td>${esc(groupName(e))}</td>` : ''}
-        ${vals.map((x, i) => `<td class="n">${x ? val(x, D.fig.get(cols[i].fig).chart.unit, `${e.name}: ${cols[i].label}`) : ''}</td>`).join('')}
+        ${vals.map((x, i) => `<td class="n">${x ? val(x, colUnit(cols[i]), `${e.name}: ${cols[i].label}`) : ''}</td>`).join('')}
         <td class="n">${e.refs.length}</td><td class="n">${e.mentions.length}</td></tr>`
     })
     .join('')
@@ -133,44 +144,12 @@ export function browse(route) {
   return {
     title: TYPES[type].many,
     html: `<section class="band-x page-head"><h1>${esc(TYPES[type].many)}</h1>
-      <p class="lede">${plural(ents.length, TYPES[type].one.toLowerCase())} named in the figures of Part I. Select a column heading to sort; select a name for its profile.</p>${extra}
+      <p class="lede">${plural(ents.length, TYPES[type].one.toLowerCase())} named in the figures of Part I${p2.length ? ', each with a two-page profile in Part II' : ''}. Select a column heading to sort; select a name for its profile.</p>${extra}
       <div class="rowfilter"><label>Filter <input type="search" id="bfilter" placeholder="Type part of a name" spellcheck="false"></label></div></section>
       <section class="band-x"><div class="scroll"><table class="browse" id="btable"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
-      <p class="site-note">Values are shown exactly as in the figure named in each column heading. Italic values are measured from the chart, not printed. Empty cells mean the figure does not include that ${esc(TYPES[type].one.toLowerCase())}.</p></section>`,
+      <p class="site-note">Values are shown exactly as in the figure named in each column heading${p2.length ? ', or as printed in each Part II profile (columns marked “Profiles”)' : ''}. Italic values are measured from the chart, not printed. Empty cells mean the figure does not include that ${esc(TYPES[type].one.toLowerCase())}.</p></section>`,
     after: (root) => wireBrowse(root),
   }
-}
-
-function wireBrowse(root) {
-  const table = root.querySelector('#btable')
-  const tbody = table.tBodies[0]
-  let dir = 1
-  let key = 'name'
-  table.tHead.addEventListener('click', (e) => {
-    const th = e.target.closest('th[data-sort]')
-    if (!th || e.target.closest('a')) return
-    const k = th.dataset.sort
-    dir = k === key ? -dir : k === 'name' || k === 'group' ? 1 : -1
-    key = k
-    const rows = [...tbody.rows]
-    const get = (r) => r.dataset[k]
-    rows.sort((a, b) => {
-      const x = get(a)
-      const y = get(b)
-      if (k === 'name' || k === 'group') return dir * x.localeCompare(y) || a.dataset.name.localeCompare(b.dataset.name)
-      if (x === '' && y === '') return 0
-      if (x === '') return 1
-      if (y === '') return -1
-      return dir * (+x - +y)
-    })
-    tbody.append(...rows)
-    for (const h of table.tHead.querySelectorAll('th')) h.removeAttribute('aria-sort')
-    th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending')
-  })
-  root.querySelector('#bfilter').addEventListener('input', (e) => {
-    const q = e.target.value.trim().toLowerCase()
-    for (const r of tbody.rows) r.hidden = q && !r.dataset.name.includes(q) && !r.dataset.group.toLowerCase().includes(q)
-  })
 }
 
 // ---------- profile ----------
@@ -298,6 +277,7 @@ export function profile(e) {
     })
     .join('')
   const labels = (e.labels || []).filter((l) => l !== e.name)
+  const prof = D.prof.get(e.id)
   return {
     title: e.name,
     html: `
@@ -306,16 +286,19 @@ export function profile(e) {
   <h1>${esc(e.name)}</h1>
   ${e.full_name && e.full_name !== e.name ? `<p class="lede">Full name in the report: ${esc(e.full_name)}</p>` : ''}
   ${labels.length ? `<p class="lede">Also labelled in the report as: ${labels.map((l) => `“${esc(l)}”`).join(', ')}</p>` : ''}
-  <p class="facts"><span><strong>${uniqFigs.length}</strong> ${uniqFigs.length === 1 ? 'figure' : 'figures'}</span><span><strong>${ment.length}</strong> report ${ment.length === 1 ? 'passage' : 'passages'}</span>${members.length ? `<span><strong>${members.length}</strong> ${esc((members[0] ? TYPES[members[0].type].many : '').toLowerCase())}</span>` : ''}</p>
-  ${e.only_in ? `<p class="site-note">This role appears only in ${esc(e.only_in)}. It is kept separate from similarly named roles elsewhere in the report because the labels differ.</p>` : ''}
+  <p class="facts">${prof ? `<span><a href="#profile">${esc(PROFILE_KIND[prof.type])}</a>, pp.${prof.pages[0]}–${prof.pages[1]}</span>` : ''}${uniqFigs.length ? `<span><strong>${uniqFigs.length}</strong> ${uniqFigs.length === 1 ? 'figure' : 'figures'}</span>` : ''}<span><strong>${ment.length}</strong> report ${ment.length === 1 ? 'passage' : 'passages'}</span>${members.length ? `<span><strong>${members.length}</strong> ${esc((members[0] ? TYPES[members[0].type].many : '').toLowerCase())}</span>` : ''}</p>
+  ${e.only_in === 'part2' ? `<p class="site-note">This role appears only in the Part II profiles, not in the figures of Part I.</p>` : e.only_in ? `<p class="site-note">This role appears only in ${esc(e.only_in)}. It is kept separate from similarly named roles elsewhere in the report because the labels differ.</p>` : ''}
 </section>
+${prof ? profileBlock(prof) : ''}
+${inProfiles(e)}
 ${members.length ? `<section class="band-x"><h2>${esc(TYPES[members[0].type].many)} in this ${esc(T.one.toLowerCase())}</h2><ul class="cols">${members.map((m) => `<li><a href="#${entHash(m.id)}">${esc(m.name)}</a> <span class="muted">${m.refs.length} fig.</span></li>`).join('')}</ul></section>` : ''}
-${refs.length ? `<section class="band-x"><h2>Values in the report</h2><div class="scroll"><table class="summary stack"><thead><tr><th scope="col">Figure</th><th scope="col">Title</th><th scope="col">Values</th></tr></thead><tbody>${summary}</tbody></table></div></section>` : ''}
+${refs.length ? `<section class="band-x"><h2>Values in ${prof ? 'the figures of Part I' : 'the report'}</h2><div class="scroll"><table class="summary stack"><thead><tr><th scope="col">Figure</th><th scope="col">Title</th><th scope="col">Values</th></tr></thead><tbody>${summary}</tbody></table></div></section>` : ''}
 ${panels ? `<section class="band-x"><h2>In context</h2><div class="ctx-list">${panels}</div></section>` : ''}
 <section class="band-x tint"><h2>In the report text</h2>${ment.length ? `<ol class="mentions">${mentHTML}</ol>${ment.length > 8 ? `<button type="button" class="btn" id="morement">Show all ${ment.length} passages</button>` : ''}` : `<p>No passage of the report text names ${esc(e.name)} in these words.</p>`}
 <p class="site-note">Passages are matched on the name${labels.length || e.full_name ? ' and the other labels the report uses' : ''}, as whole words. Report text is quoted verbatim.</p></section>
 ${siblings.length ? `<section class="band-x"><h2>Other ${esc(T.many.toLowerCase())} in ${esc(parentEnt.name)}</h2><ul class="cols">${siblings.map((m) => `<li><a href="#${entHash(m.id)}">${esc(m.name)}</a></li>`).join('')}</ul></section>` : ''}`,
     after: (root) => {
+      wireProfile(root)
       root.querySelector('#morement')?.addEventListener('click', (ev) => {
         for (const li of root.querySelectorAll('.mentions .more-item')) li.hidden = false
         ev.target.remove()
@@ -386,7 +369,7 @@ export function chaptersIndex() {
   const list = chapters()
   return {
     title: 'Report',
-    html: `<section class="band-x page-head"><h1>The report, section by section</h1><p class="lede">Part I of the Future of Jobs Report 2027, quoted verbatim with page numbers and its figures redrawn. Part II (economy, region and industry profiles) follows in a later release of this site.</p></section>
+    html: `<section class="band-x page-head"><h1>The report, section by section</h1><p class="lede">Part I of the Future of Jobs Report 2027, quoted verbatim with page numbers and its figures redrawn. Part II, the economy, region, industry and industry-cluster profiles (pp.119–339), is under <a href="#economies">Economies</a> and on each region, industry and cluster page.</p></section>
 <section class="band-x"><ol class="chap-list wide">${list
       .map((c) => {
         const figs = figuresOfChapter(c)
@@ -566,6 +549,19 @@ export function method() {
 <p>Each job, skill, trend, industry and region has one profile. Where the report labels the same thing in different words in different figures, the profile lists those labels. The site adds no synonyms of its own: search finds what the report says, allowing for small typing errors.</p>
 <h2>Charts</h2>
 <p>Some charts are redrawn in a different form from the report so they read well on a phone: column charts run sideways, and large small-multiple grids become tables of bars. Every chart has a table view listing each value and how it was obtained.</p>
+<h2>Part II profiles</h2>
+<p>The report’s ${D.P.profiles.length} profiles (${['economy', 'region', 'industry', 'cluster'].map((t) => `${D.P.profiles.filter((p) => p.type === t).length} ${t === 'cluster' ? 'industry clusters' : TYPES[t].many.toLowerCase()}`).join(', ')}; pp.119–339) share one two-page layout. Each chart is read from the same place on every profile and checked.</p>
+<ul>
+<li>Printed numbers are shown as printed: the four headline shares, the net differences of trends, the net growth of key roles and the upskilling shares.</li>
+<li>Bars, dots and diamonds that carry no number are measured against the chart’s 0–100 track, or, for key roles, against the chart’s printed axis. For every key role, the printed net growth agrees with the measured bars and net line to within rounding.</li>
+<li>The global benchmark is printed or drawn on every profile. The site checks that it is the same on all ${D.P.profiles.length} profiles and stores it once. The measured global values agree with the printed values of the same questions in Part I (Figures 1.1, 3.3, 3.6, 5.3, 5.6, 5.9, 5.10 and 5.13) to within half a point.</li>
+<li>Where the report disagrees with itself, both values are kept as printed. The profiles give Data entry clerks a global net growth of −25; Figure 2.2 gives −26.</li>
+<li>Four trend rows have no bar because the share is zero: one each in the Estonia and Water and waste management profiles, and two in Institutional and private investors. They are shown as 0.</li>
+<li>Commercial pilots and Flight attendants appear only in the Aviation profile, which gives them no global benchmark.</li>
+<li>Two fixes to the text layer of the PDF, not to its content: one subtitle’s font turns the “q” of “required” into a digit, and the long Government cluster name is printed over the first upskilling label. Both are read as they appear on the page.</li>
+</ul>
+<p>Rankings and comparisons put the profiles’ own values side by side. Where a profile lists only its top five skills or practices (top six roles, top three strategies), an item it does not list has no value and is left blank, never treated as zero.</p>
+<p>The world map uses Natural Earth 1:110m country outlines (public domain) from the world-atlas package. Bahrain, Hong Kong SAR and Singapore are too small for these outlines and are drawn as dots.</p>
 </section>
 <section class="band-x"><h2>Values by figure</h2><div class="scroll"><table class="browse"><thead><tr><th scope="col">Figure</th><th scope="col">Title</th><th scope="col" class="n">Printed</th><th scope="col" class="n">Measured</th><th scope="col" class="n">Colour</th></tr></thead><tbody>${rows}</tbody></table></div></section>`,
   }
