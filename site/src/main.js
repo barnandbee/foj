@@ -5,6 +5,7 @@ import { mount } from './charts.js'
 import { attachDropdown, buildIndex, hashQuery } from './search.js'
 import { browse, chaptersIndex, figurePage, home, method, notFound, profile, reader, searchPage } from './views.js'
 import { compare, economies, rank } from './part2.js'
+import { papers, research, theme, theories, theory } from './research.js'
 
 const main = document.getElementById('main')
 const tipEl = document.getElementById('tip')
@@ -24,6 +25,14 @@ function route() {
   }
   if (h === 'chapters' || h === 'report') return chaptersIndex()
   if (h === 'method') return method()
+  if (h === 'research') return research()
+  if (h.startsWith('research--')) {
+    const [, a, b] = h.split('--')
+    if (a === 'theories') return theories()
+    if (a === 'papers') return papers(b && D.paper.has(b) ? b : null)
+    if (D.theme.has(a)) return theme(D.theme.get(a))
+  }
+  if (h.startsWith('theory-') && D.theory.has(h.slice(7))) return theory(D.theory.get(h.slice(7)))
   if (D.fig.has(h)) {
     const hl = pendingHl
     pendingHl = null
@@ -50,9 +59,10 @@ function render() {
   const view = route()
   document.title = view.title ? `${view.title} · Work Futures Explorer` : 'Work Futures Explorer'
   main.innerHTML = view.html
+  const cur = location.hash.slice(1)
   for (const a of document.querySelectorAll('.nav a')) {
     const target = a.getAttribute('href').slice(1)
-    a.toggleAttribute('aria-current', location.hash.slice(1) === target)
+    a.toggleAttribute('aria-current', cur === target || (target === 'research' && /^(research--|theory-)/.test(cur)))
   }
   document.body.classList.toggle('is-home', !location.hash.slice(1))
   wire(main)

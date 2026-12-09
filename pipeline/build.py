@@ -12,6 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 import link
+import research
 import part1_ch12
 import part1_ch3
 import part1_ch4
@@ -133,6 +134,7 @@ def main(qa=False):
     # one bundle for the site, so profile pages can draw from every figure without extra requests
     (OUT.parent / "figures.json").write_text(json.dumps(figs, ensure_ascii=False, separators=(",", ":")))
     print(f"wrote {len(figs)} figures to {OUT.relative_to(ROOT)}; values: {dict(totals)}")
+    research.main()
 
 
 if __name__ == "__main__":

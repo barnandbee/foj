@@ -4,6 +4,7 @@ import { esc, isVal, num, plural, val, valText, SRC } from './fmt.js'
 import { renderChart, tableView } from './charts.js'
 import { KIND_LABEL, KIND_ORDER, queryHash, searchAll, snippet } from './search.js'
 import { PROFILE_KIND, inProfiles, profileBlock, wireProfile } from './part2.js'
+import { researchFor, themeHash, themesOfFigure } from './research.js'
 import { wireBrowse } from './browsetable.js'
 
 const typeOfRoute = { jobs: 'job', skills: 'skill', trends: 'trend', industries: 'industry', regions: 'region' }
@@ -296,6 +297,7 @@ ${refs.length ? `<section class="band-x"><h2>Values in ${prof ? 'the figures of 
 ${panels ? `<section class="band-x"><h2>In context</h2><div class="ctx-list">${panels}</div></section>` : ''}
 <section class="band-x tint"><h2>In the report text</h2>${ment.length ? `<ol class="mentions">${mentHTML}</ol>${ment.length > 8 ? `<button type="button" class="btn" id="morement">Show all ${ment.length} passages</button>` : ''}` : `<p>No passage of the report text names ${esc(e.name)} in these words.</p>`}
 <p class="site-note">Passages are matched on the name${labels.length || e.full_name ? ' and the other labels the report uses' : ''}, as whole words. Report text is quoted verbatim.</p></section>
+${researchFor(e)}
 ${siblings.length ? `<section class="band-x"><h2>Other ${esc(T.many.toLowerCase())} in ${esc(parentEnt.name)}</h2><ul class="cols">${siblings.map((m) => `<li><a href="#${entHash(m.id)}">${esc(m.name)}</a></li>`).join('')}</ul></section>` : ''}`,
     after: (root) => {
       wireProfile(root)
@@ -360,6 +362,7 @@ export function figurePage(fig, hl) {
 <section class="band-x fig-page">${figureFrame(fig, { hl, level: 1 })}</section>
 ${cites.length ? `<section class="band-x tint"><h2>Where the report discusses ${esc(fig.ref)}</h2><ol class="mentions">${cites.map((p) => `<li><p>${snippet(p.text, [`${word} ${refText}`, `${word}s ${refText}`], 360)}</p><p class="pmeta"><a href="#${p.id}">p.${p.page}</a></p></li>`).join('')}</ol></section>` : ''}
 ${ents.length ? `<section class="band-x"><h2>Profiles in this figure</h2><ul class="cols">${ents.map((id) => `<li><a href="#${entHash(id)}">${esc(D.ent.get(id).name)}</a></li>`).join('')}</ul></section>` : ''}
+${themesOfFigure(fig).length ? `<section class="band-x"><h2>Career theory and research</h2><p>Research themes that cite this figure: ${themesOfFigure(fig).map((t) => `<a href="#${themeHash(t.id)}">${esc(t.title)}</a>`).join(', ')}.</p><p class="site-note">The research themes are site editorial, not WEF text.</p></section>` : ''}
 <nav class="band-x prevnext" aria-label="Figures">${prev ? `<a href="#${prev.id}">← ${esc(prev.ref)}</a>` : '<span></span>'}${next ? `<a href="#${next.id}">${esc(next.ref)} →</a>` : ''}</nav>`,
   }
 }
@@ -545,6 +548,8 @@ export function method() {
 <h2>Text</h2>
 <p>Report text is quoted verbatim, with its page number. Text written for this site, such as notes on how to read a chart, is set in the style of this sentence’s note below and labelled <em>Site note</em>.</p>
 <p class="site-note">This is a site note. Notes like this are written for the explorer, not taken from the report.</p>
+<h2>Research section</h2>
+<p>The <a href="#research">Research</a> tab is site editorial. It groups findings of the report into themes and links them to career theories and other research, giving a reason for each link. The report passages it quotes are verbatim and the values it shows are printed in the report; everything else in the section is the site’s reading.</p>
 <h2>Names</h2>
 <p>Each job, skill, trend, industry and region has one profile. Where the report labels the same thing in different words in different figures, the profile lists those labels. The site adds no synonyms of its own: search finds what the report says, allowing for small typing errors.</p>
 <h2>Charts</h2>

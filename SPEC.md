@@ -30,11 +30,22 @@ An independent, searchable visualisation of the World Economic Forum *Future of 
 
 - Report text is quoted **verbatim** with page references (key findings, per-profile "notable trends", definitions, methodology).
 - Any help text written for the site (navigation hints, how-to-read notes) is visually labelled as site text, not WEF text.
-- No interpretive "what this means" commentary.
+- No interpretive "what this means" commentary, except in the Research section below.
+
+## Research section
+
+Added at the site owner's request: a separate tab linking the report to career theories and other research on work, skills and guidance.
+
+- Themes from the report, each quoting the report verbatim (with page links) and citing its figures and profiles, then listing related career theories and papers with a one-line reason for each.
+- A crosswalk from report skills to the concepts career theories use for them, with the report's printed values beside each skill.
+- Themes the report weighs that the reading list barely covers.
+- A page per theory (summary, concepts, strengths, criticisms, reference) and catalogues of all theories and papers.
+- Everything in the section apart from quoted report text and printed values is site editorial, and every page says so. Theory rows the owner's notes mark as unconfirmed carry a reading note.
+- Only public material is published: no personal notes, unpublished drafts or unverified references.
 
 ## Search
 
-- Instant, typo-tolerant results grouped by type (Jobs, Skills, Trends, Economies, Regions, Industries, Report text).
+- Instant, typo-tolerant results grouped by type (Jobs, Skills, Trends, Economies, Regions, Industries, Report text, then the Research section's themes, theories and papers).
 - Full-text search of the report, returning matching passages with page numbers.
 - Search inside country data (Part II): e.g. "AI literacy" also lists economies where it ranks as a top core skill.
 - No invented synonym/alias list.

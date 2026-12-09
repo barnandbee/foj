@@ -24,6 +24,11 @@ export const D = {
   // Part II: profiles.json with label tables (dims), title template (text) and global benchmarks
   P: null,
   prof: new Map(),
+  // Research section: research.json (site editorial cross-references to career theory and papers)
+  R: null,
+  theory: new Map(),
+  paper: new Map(),
+  theme: new Map(),
 }
 
 export const entHash = (id) => id.replace(':', '-')
@@ -81,13 +86,18 @@ async function getJSON(url, onBytes) {
 export async function load(progress) {
   let bytes = 0
   const tick = (n) => progress((bytes += n))
-  const [figs, ents, passages, toc, P] = await Promise.all([
+  const [figs, ents, passages, toc, P, R] = await Promise.all([
     getJSON('data/figures.json', tick),
     getJSON('data/entities.json', tick),
     getJSON('data/report/passages.json', tick),
     getJSON('data/report/toc.json', tick),
     getJSON('data/profiles.json', tick),
+    getJSON('data/research.json', tick),
   ])
+  D.R = R
+  for (const t of R.theories) D.theory.set(t.id, t)
+  for (const p of R.papers) D.paper.set(p.id, p)
+  for (const t of R.themes) D.theme.set(t.id, t)
   D.P = P
   for (const p of P.profiles) D.prof.set(p.id, p)
   D.figs = figs

@@ -44,6 +44,20 @@ export function buildIndex() {
       href: '#' + f.id,
     })
   }
+  // Research section (site editorial): themes, career theories and papers
+  for (const t of D.R.themes) docs.push({ id: 'theme:' + t.id, kind: 'theme', name: t.title, alt: '', body: t.intro, sub: 'Research theme', href: '#research--' + t.id })
+  for (const t of D.R.theories) {
+    docs.push({
+      id: 'theory:' + t.id,
+      kind: 'theory',
+      name: t.name,
+      alt: t.theorists,
+      body: [t.concepts, t.summary].filter(Boolean).join(' · '),
+      sub: ['Career theory', D.R.families[String(t.family)]].filter(Boolean).join(' · '),
+      href: '#theory-' + t.id,
+    })
+  }
+  for (const p of D.R.papers) docs.push({ id: 'paper:' + p.id, kind: 'paper', name: p.title, alt: p.who, body: [p.where, p.year].filter(Boolean).join(' '), sub: `${p.who} (${p.year})`, href: '#research--papers--' + p.id })
   EIX.addAll(docs)
   PIX = new MiniSearch({ fields: ['text'], storeFields: [], searchOptions: { ...opts, fuzzy: (t) => (t.length > 5 ? 0.2 : false) } })
   PIX.addAll(D.passages.filter((p) => p.kind !== 'heading').map((p) => ({ id: p.id, text: p.text })))
@@ -105,8 +119,11 @@ export const KIND_LABEL = {
   ...Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, t.many])),
   figure: 'Figures and tables',
   inprofile: 'Profiles that list it',
+  theme: 'Research themes',
+  theory: 'Career theories',
+  paper: 'Papers and reports',
 }
-export const KIND_ORDER = ['job', 'skill', 'trend', 'economy', 'industry', 'region', 'family', 'category', 'cluster', 'figure', 'inprofile']
+export const KIND_ORDER = ['job', 'skill', 'trend', 'economy', 'industry', 'region', 'family', 'category', 'cluster', 'figure', 'inprofile', 'theme', 'theory', 'paper']
 const PROFILE_TYPES = new Set(['economy', 'region', 'industry', 'cluster'])
 
 export const queryHash = (q) =>
@@ -145,7 +162,7 @@ export function attachDropdown(input, dd, onPick) {
     items = []
     let n = 0
     for (const k of KIND_ORDER) {
-      const g = (groups[k] || []).slice(0, k === 'figure' || k === 'inprofile' ? 3 : 4)
+      const g = (groups[k] || []).slice(0, ['figure', 'inprofile', 'theme', 'theory', 'paper'].includes(k) ? 3 : 4)
       if (!g.length || n >= 12) continue
       html += `<div class="dd-g">${esc(KIND_LABEL[k])}</div>`
       for (const h of g) {

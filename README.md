@@ -23,6 +23,18 @@ This writes `site/public/data/`: one JSON file per figure, `figures.json` (all f
 
 `build.py` stops if any Part II check fails: every profile must follow the same two-page template, ranks and track counts must agree, measured bars must match the printed net values, and the global benchmark must be identical across all profiles. `python3 part2.py <start page>` prints one profile as JSON, with any problems on stderr.
 
+### Research section
+
+The Research tab links the report to career theories and other research. Its data is built from three files in `pipeline/` and does not need the PDF:
+
+- `research/theories.json`: the theory library, imported from the site owner's spreadsheets with `python3 -I research_import.py <MARCR summary.xlsx> <reference.xlsx>`. The spreadsheets are not committed.
+- `research_papers.py`: the reading list (bibliographic details and public links only).
+- `research_links.py`: the editorial themes, the skills crosswalk and the gaps, each citing report passage, figure and entity ids.
+
+`python3 research.py` checks every id against the report data and writes `site/public/data/research.json`; `build.py` runs it at the end.
+
+Only public material goes into these files: theory summaries, concepts, strengths, criticisms and references, and the bibliographic details of published work. Personal notes, unpublished drafts and any DOI or reference marked as unverified stay out.
+
 ## Running the site
 
 ```
