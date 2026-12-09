@@ -1,6 +1,6 @@
 import './fonts.js'
 import './style.css'
-import { D, TYPES, chapters, hashEnt, load } from './data.js'
+import { D, TYPES, chapters, entHash, hashEnt, load } from './data.js'
 import { mount } from './charts.js'
 import { attachDropdown, buildIndex, hashQuery } from './search.js'
 import { browse, chaptersIndex, figurePage, home, method, notFound, profile, reader, searchPage } from './views.js'
@@ -38,7 +38,10 @@ function route() {
     if (c) return reader(c, h)
   }
   const e = hashEnt(h)
-  if (e && TYPES[e.type]) return profile(e)
+  if (e && TYPES[e.type]) {
+    if (entHash(e.id) !== h) history.replaceState(null, '', '#' + entHash(e.id))
+    return profile(e)
+  }
   return notFound(h)
 }
 

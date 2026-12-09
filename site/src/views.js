@@ -568,5 +568,14 @@ export function method() {
 }
 
 export function notFound(h) {
-  return { title: 'Not found', html: `<section class="band-x page-head"><h1>Nothing here</h1><p class="lede">There is no page called “${esc(h)}”. Try the search above, or <a href="#">go to the start</a>.</p></section>` }
+  // Suggest the closest pages: search the words of the link, without a leading type word ("economy-australi").
+  const words = h.replace(/[-_+]+/g, ' ').trim().split(/\s+/)
+  if (words.length > 1 && (TYPES[words[0].toLowerCase()] || ['figure', 'fig'].includes(words[0].toLowerCase()))) words.shift()
+  const q = words.join(' ')
+  const near = q ? searchAll(q).items.filter((x) => x.kind !== 'inprofile').slice(0, 6) : []
+  return {
+    title: 'Not found',
+    html: `<section class="band-x page-head"><h1>Nothing here</h1><p class="lede">There is no page called “${esc(h)}”. Try the search above, or <a href="#">go to the start</a>.</p>
+${near.length ? `<h2>Closest matches</h2><ul class="res-list">${near.map((x) => `<li><a href="${esc(x.href)}">${esc(x.name)}</a><span class="muted">${esc(x.sub)}</span></li>`).join('')}</ul>` : ''}</section>`,
+  }
 }

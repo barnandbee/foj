@@ -27,11 +27,32 @@ export const D = {
 }
 
 export const entHash = (id) => id.replace(':', '-')
+// Entity from a hash such as "economy-australia". Typed or pasted links may differ in
+// case, spacing, punctuation or accents ("economy-Australia", "economy-Türkiye"), so an
+// exact miss falls back to a loose match on the id, then on the name.
+const loose = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '')
+let LOOSE = null
+function looseIndex() {
+  const m = new Map()
+  const put = (type, k, e) => {
+    const key = type + ':' + k
+    if (k && !m.has(key)) m.set(key, e)
+  }
+  for (const e of D.ents) put(e.type, loose(e.id.slice(e.id.indexOf(':') + 1)), e)
+  for (const e of D.ents) {
+    put(e.type, loose(e.name), e)
+    put(e.type, e.name.toLowerCase().replace(/[^a-z0-9]/g, ''), e) // earlier ids dropped accented letters
+  }
+  return m
+}
 export function hashEnt(h) {
   const i = h.indexOf('-')
   if (i < 0) return null
-  const id = h.slice(0, i) + ':' + h.slice(i + 1)
-  return D.ent.get(id) || null
+  const type = h.slice(0, i).toLowerCase()
+  const exact = D.ent.get(type + ':' + h.slice(i + 1))
+  if (exact) return exact
+  LOOSE ||= looseIndex()
+  return LOOSE.get(type + ':' + loose(h.slice(i + 1))) || null
 }
 
 async function getJSON(url, onBytes) {

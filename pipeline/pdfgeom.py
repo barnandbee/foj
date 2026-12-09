@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -308,6 +309,8 @@ def val(v, src, digits=1, **extra):
 
 
 def slug(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c))
     s = s.lower().replace("&", "and").replace("’", "").replace("'", "")
     s = re.sub(r"\(.*?\)", lambda m: m.group(0)[1:-1], s)
     s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")

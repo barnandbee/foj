@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Work Futures Explorer</title>
+<script>
+  // GitHub Pages serves this page for any path it has no file for. The site uses #hash
+  // links, so send /foj/economy-australia to /foj/#economy-australia.
+  (function () {
+    var parts = location.pathname.split('/').filter(Boolean)
+    var base = /\.github\.io$/.test(location.hostname) && parts.length ? '/' + parts.shift() + '/' : '/'
+    var rest = parts.join('-')
+    location.replace(base + (rest ? '#' + rest : location.hash))
+  })()
+</script>
+</head>
+<body>
+<p>Work Futures Explorer uses links of the form <code>/foj/#economy-australia</code>. <a href="./">Go to the start</a>.</p>
+</body>
+</html>
