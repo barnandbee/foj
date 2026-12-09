@@ -472,7 +472,7 @@ function kScatter(fig, o) {
   }
   const leg = groups.length ? legend(groups.map((g, i) => [g, CAT(i), 'dot'])) : ''
   const titles = `<p class="axis-title">Across: ${esc(AX.label)}<br>Up: ${esc(AY.label)}</p>`
-  const refNote = [c.diagonal ? 'The grey diagonal marks equal values on both axes.' : '', c.median_lines ? 'Grey lines mark the medians drawn in the report’s chart (positions measured).' : ''].filter(Boolean).join(' ')
+  const refNote = [c.diagonal ? 'The grey diagonal marks equal values on both axes.' : '', c.median_lines ? 'Grey lines mark the medians drawn in the report’s chart (positions measured).' : '', c.trendline ? 'The report’s chart also draws a trend line. It is not redrawn here because the report does not print its values.' : ''].filter(Boolean).join(' ')
   const extra = fig.extra?.items ? `<p class="site-note">${esc(fig.extra.title)} ${fig.extra.items.map((i) => (i.entity && D.ent.has(i.entity) ? `<a href="#${entHash(i.entity)}">${esc(i.label)}</a>` : esc(i.label))).join(', ')}</p>` : ''
   const body = panels.map((p) => `${p.name ? `<h4 class="panel">${esc(p.name)}</h4>` : ''}${svgBox(draw(p.rows), 'scatter')}`).join('')
   return leg + titles + `<div class="${panels.length > 1 ? 'panels' : ''}">${body}</div>` + (refNote ? `<p class="site-note">${refNote}</p>` : '') + extra
